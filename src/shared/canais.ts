@@ -1,0 +1,31 @@
+// Nomes dos canais IPC. Um único lugar, usado pelo main e pelo preload.
+export const CANAL = {
+  estadoObter: 'estado:obter',
+  estadoMudou: 'estado:mudou',
+  estadoBolinha: 'estado:bolinha',
+  chatFechar: 'chat:fechar',
+  prefsAbrir: 'prefs:abrir',
+
+  tutorPerguntar: 'tutor:perguntar',
+
+  palavrasListar: 'palavras:listar',
+  palavrasSalvar: 'palavras:salvar',
+  palavrasRemover: 'palavras:remover',
+  palavrasMudou: 'palavras:mudou',
+
+  vozFalar: 'voz:falar',
+  vozFalarNativo: 'voz:falar-nativo',
+  vozParar: 'voz:parar',
+  vozMotor: 'voz:motor',
+  vozStatus: 'voz:status',
+
+  configObter: 'config:obter',
+  configSalvar: 'config:salvar',
+  configSegredo: 'config:segredo',
+  configRemoverSegredo: 'config:remover-segredo',
+  configMudou: 'config:mudou',
+
+  orbeClicar: 'orbe:clicar',
+  orbeArrastar: 'orbe:arrastar',
+  orbeSoltar: 'orbe:soltar',
+} as const;

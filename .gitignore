@@ -1,0 +1,21 @@
+# dependências e saídas de build
+node_modules/
+out/
+dist/
+release/
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
+
+# segredos: nunca commitar (o modelo de variáveis é o .env.example)
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+
+# sistema e logs
+.DS_Store
+*.log
+.tmp/
