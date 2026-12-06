@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LIMITE_ENTRADA, normalizarEntrada, validarResposta } from '../../src/main/tutor/esquema';
+import { LIMITE_ENTRADA, chaveDeComparacao, normalizarEntrada, removerTrechoIgualAFrase, validarResposta } from '../../src/main/tutor/esquema';
 import { perguntarFalso } from '../../src/main/tutor/falso';
 
 const valida = {
@@ -51,6 +51,56 @@ describe('validarResposta', () => {
   it('aceita listas vazias (a tela esconde a seção)', () => {
     const r = validarResposta({ ...valida, trechos: [], exemplos: [] });
     expect(r?.trechos).toEqual([]);
+  });
+});
+
+describe('trecho igual à frase inteira', () => {
+  const nice = {
+    entrada_idioma: 'en',
+    frase_en: 'Nice to meet you.',
+    traducao_pt: 'Prazer em conhecer você.',
+    trechos: [
+      { en: 'Nice', pt: 'Legal, agradável' },
+      { en: 'to meet you', pt: 'em conhecer você', nota: 'Soa como "tu mítchu".' },
+      { en: 'Nice to meet you', pt: 'Prazer em conhecer você' },
+    ],
+    exemplos: [],
+  };
+
+  it('tira o trecho que repete a frase (ignorando pontuação e caixa) e mantém os outros na ordem', () => {
+    const r = validarResposta(nice);
+    expect(r?.trechos.map((t) => t.en)).toEqual(['Nice', 'to meet you']);
+    expect(r?.trechos[1]?.nota).toContain('mítchu');
+  });
+
+  it('tira também quando o trecho repetido vem primeiro', () => {
+    const r = validarResposta({ ...nice, trechos: [nice.trechos[2], nice.trechos[0], nice.trechos[1]] });
+    expect(r?.trechos.map((t) => t.en)).toEqual(['Nice', 'to meet you']);
+  });
+
+  it('com dois trechos, tira o repetido e fica o outro', () => {
+    const r = validarResposta({ ...nice, trechos: [nice.trechos[2], nice.trechos[1]] });
+    expect(r?.trechos.map((t) => t.en)).toEqual(['to meet you']);
+  });
+
+  it('com um trecho só, mantém (é o caso da frase de uma palavra)', () => {
+    const r = validarResposta({ ...nice, frase_en: 'Thanks!', trechos: [{ en: 'thanks', pt: 'obrigado' }] });
+    expect(r?.trechos.map((t) => t.en)).toEqual(['thanks']);
+  });
+
+  it('nunca deixa a lista vazia quando todos os trechos repetem a frase', () => {
+    const t = [{ en: 'Nice to meet you', pt: 'a' }, { en: 'nice to meet you!', pt: 'b' }];
+    expect(removerTrechoIgualAFrase(t, 'Nice to meet you.')).toEqual(t);
+  });
+
+  it('não confunde um pedaço da frase com a frase inteira', () => {
+    const t = [{ en: 'Nice to meet', pt: 'a' }, { en: 'you', pt: 'b' }];
+    expect(removerTrechoIgualAFrase(t, 'Nice to meet you.')).toEqual(t);
+  });
+
+  it('a comparação ignora acento, pontuação, caixa e espaços repetidos', () => {
+    expect(chaveDeComparacao("  Café,  COM   leite! ")).toBe('cafe com leite');
+    expect(chaveDeComparacao("I'm here.")).toBe(chaveDeComparacao('i m HERE'));
   });
 });
 

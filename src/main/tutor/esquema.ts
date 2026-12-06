@@ -55,6 +55,27 @@ export const RespostaValidada = z.object({
 export const MAX_TRECHOS = 8;
 export const MAX_EXEMPLOS = 3;
 
+/** Compara textos sem se importar com caixa, acento, pontuação nem espaços. */
+export function chaveDeComparacao(texto: string): string {
+  return texto
+    .normalize('NFD')
+    .replace(/\p{M}+/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+
+/**
+ * Tira o trecho que é igual à frase inteira (quando a frase é curta o modelo às vezes a repete
+ * como um "pedaço"). Só age quando há 2 ou mais trechos, e nunca deixa a lista vazia: se todos
+ * forem iguais à frase, devolve a lista como veio.
+ */
+export function removerTrechoIgualAFrase<T extends { en: string }>(trechos: T[], fraseEn: string): T[] {
+  const frase = chaveDeComparacao(fraseEn);
+  const sobram = trechos.filter((t) => chaveDeComparacao(t.en) !== frase);
+  return trechos.length >= 2 && sobram.length >= 1 ? sobram : trechos;
+}
+
 /** Valida e normaliza a resposta bruta do modelo. Devolve null se não servir. */
 export function validarResposta(bruto: unknown): RespostaTutor | null {
   const r = RespostaValidada.safeParse(bruto);
@@ -64,7 +85,10 @@ export function validarResposta(bruto: unknown): RespostaTutor | null {
     entrada_idioma: v.entrada_idioma,
     frase_en: v.frase_en,
     traducao_pt: v.traducao_pt,
-    trechos: v.trechos.slice(0, MAX_TRECHOS).map((t) => (t.nota ? { en: t.en, pt: t.pt, nota: t.nota } : { en: t.en, pt: t.pt })),
+    trechos: removerTrechoIgualAFrase(
+      v.trechos.map((t) => (t.nota ? { en: t.en, pt: t.pt, nota: t.nota } : { en: t.en, pt: t.pt })),
+      v.frase_en,
+    ).slice(0, MAX_TRECHOS),
     exemplos: v.exemplos.slice(0, MAX_EXEMPLOS),
   };
 }
