@@ -8,6 +8,15 @@ import type { Janelas } from '../../src/main/janelas';
 
 export const RAIZ = resolve(__dirname, '../..');
 
+/**
+ * Por padrão testa o app construído em out/. Com INGLES_EXECUTAVEL (caminho do binário gerado
+ * pelo `npm run pack`), testa o app empacotado de verdade.
+ */
+export function lancamento(): { args?: string[]; executablePath?: string; cwd: string } {
+  const executavel = process.env.INGLES_EXECUTAVEL;
+  return executavel ? { executablePath: executavel, cwd: RAIZ } : { args: [RAIZ], cwd: RAIZ };
+}
+
 export interface Sessao {
   app: ElectronApplication;
   dados: string;
@@ -22,8 +31,7 @@ type Env = Record<string, string>;
 export async function abrirApp(extra: Env = {}): Promise<Sessao> {
   const dados = mkdtempSync(join(tmpdir(), 'ingles-e2e-'));
   const app = await electron.launch({
-    args: [RAIZ],
-    cwd: RAIZ,
+    ...lancamento(),
     env: {
       ...(process.env as Env),
       INGLES_TESTE: '1',

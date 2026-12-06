@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { type Ganchos, type Sessao, abrirApp, paginaDe } from './app';
+import { type Ganchos, type Sessao, abrirApp, lancamento, paginaDe } from './app';
 
 let s: Sessao;
 test.beforeEach(async () => {
@@ -59,6 +59,16 @@ test('modo bolinha pelo cabeçalho: esconde o chat, mostra a bolinha no canto e 
   expect(desligado.modoBolinha).toBe(false);
 });
 
+test('o ícone da bandeja foi carregado (no mac, como imagem "template")', async () => {
+  const st = await s.app.evaluate(() => (globalThis as unknown as { __ingles: Ganchos }).__ingles.bandeja.statusIcone());
+  expect(st.vazio).toBe(false);
+  // Mac e Windows usam 16 px; no Linux a imagem de 32 px vai como está.
+  const lado = process.platform === 'linux' ? 32 : 16;
+  expect(st.largura).toBe(lado);
+  expect(st.altura).toBe(lado);
+  if (process.platform === 'darwin') expect(st.modelo).toBe(true);
+});
+
 test('o menu da bandeja tem os itens combinados e o modo bolinha fica sincronizado com a tela', async () => {
   const itens = await s.app.evaluate(() => (globalThis as unknown as { __ingles: Ganchos }).__ingles.bandeja.itensVisiveis());
   const rotulos = itens.filter((i) => i.type !== 'separator').map((i) => i.label);
@@ -102,10 +112,8 @@ test('o modo bolinha e a posição da janela são lembrados ao abrir de novo', a
   await s.app.close();
 
   const { _electron: electron } = await import('@playwright/test');
-  const { RAIZ } = await import('./app');
   const novo = await electron.launch({
-    args: [RAIZ],
-    cwd: RAIZ,
+    ...lancamento(),
     env: {
       ...(process.env as Record<string, string>),
       INGLES_TESTE: '1',

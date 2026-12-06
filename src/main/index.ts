@@ -34,6 +34,11 @@ if (!app.requestSingleInstanceLock()) {
   void iniciar();
 }
 
+/** Ícones da bandeja: ao lado do código em desenvolvimento, em `extraResources` no app empacotado. */
+function pastaIcones(): string {
+  return app.isPackaged ? join(process.resourcesPath, 'resources') : join(app.getAppPath(), 'resources');
+}
+
 async function iniciar(): Promise<void> {
   await app.whenReady();
 
@@ -72,7 +77,7 @@ async function iniciar(): Promise<void> {
 
   registrarIpc({ janelas, config, palavras, voz });
 
-  const bandeja = new Bandeja(janelas, join(app.getAppPath(), 'resources'), () => app.quit());
+  const bandeja = new Bandeja(janelas, pastaIcones(), () => app.quit());
   bandeja.criar();
 
   // Atalho global: Option+Espaço no mac, Ctrl+Alt+Espaço nos outros (Alt+Espaço abre o menu da janela no Windows).

@@ -1,0 +1,74 @@
+# Empacotamento (electron-builder). Sem assinatura de código: é um app pessoal, instalado à mão.
+appId: app.ingles-desktop
+# Nome do pacote em ASCII: no macOS, um app empacotado com "ê" no nome (e nos Helpers) fecha na
+# largada com SIGTRAP (testado com o Electron 45). O nome com acento aparece como nome de exibição.
+productName: Ingles Desktop
+copyright: Uso pessoal
+artifactName: ingles-desktop-${version}-${os}-${arch}.${ext}
+
+directories:
+  buildResources: build
+  output: release
+
+# O que entra no pacote: só o resultado do build e os ícones. Nada de .env, testes, fontes ou mapas.
+files:
+  - out/**
+  - package.json
+  - "!**/.env*"
+  - "!**/*.map"
+  - "!**/*.md"
+  # O onnxruntime-web (91 MB) é só para navegador; o Kokoro roda no Node com o onnxruntime-node.
+  - "!node_modules/onnxruntime-web/**"
+  - "!node_modules/onnxruntime-node/{README.md,script,dist/*.d.ts}"
+  # Do transformers.js só o pacote para Node serve (os de navegador e o WebAssembly pesam uns 25 MB).
+  - "!node_modules/@huggingface/transformers/dist/{ort-wasm*,transformers.js,transformers.min.js,transformers.web*}"
+
+# Ícones da bandeja ficam fora do asar: o Electron os lê como arquivos comuns.
+extraResources:
+  - from: resources
+    to: resources
+    filter:
+      - "*.png"
+
+# Binários nativos precisam existir de verdade no disco para serem carregados.
+asar: true
+asarUnpack:
+  - node_modules/onnxruntime-node/**
+  - node_modules/sharp/**
+  - node_modules/@img/**
+
+# O onnxruntime-node traz os binários de todos os sistemas; este gancho apaga os que não servem.
+afterPack: scripts/depois-de-empacotar.cjs
+
+mac:
+  category: public.app-category.education
+  icon: build/icon.png
+  identity: null
+  target:
+    - dmg
+    - zip
+  extendInfo:
+    CFBundleDisplayName: Inglês Desktop
+    # App de barra de menus: não aparece no Dock nem no seletor de apps.
+    LSUIElement: true
+dmg:
+  title: Ingles Desktop
+
+win:
+  icon: build/icon.png
+  target:
+    - nsis
+nsis:
+  shortcutName: Inglês Desktop
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+
+linux:
+  executableName: ingles-desktop
+  icon: build/icon.png
+  category: Education
+  maintainer: Iury Magano
+  target:
+    - AppImage
+    - deb

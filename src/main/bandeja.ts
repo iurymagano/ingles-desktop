@@ -16,6 +16,7 @@ export interface ItemMenuVisivel {
 export class Bandeja {
   private tray: Tray | null = null;
   private atalho: string | null = null;
+  private imagem: Electron.NativeImage | null = null;
 
   constructor(
     private readonly janelas: Janelas,
@@ -31,6 +32,10 @@ export class Bandeja {
 
   criar(): void {
     const imagem = this.carregarIcone();
+    if (imagem.isEmpty()) {
+      console.warn(`[bandeja] ícone não encontrado em ${this.pastaRecursos}; a bandeja ficaria invisível.`);
+    }
+    this.imagem = imagem;
     this.tray = new Tray(imagem);
     this.tray.setToolTip('Inglês Desktop');
     if (process.platform === 'linux') {
@@ -93,6 +98,14 @@ export class Bandeja {
     if (!this.tray) return;
     // No mac e no Windows o menu só abre com o botão direito (o clique esquerdo alterna o chat).
     if (process.platform === 'linux') this.tray.setContextMenu(this.montarMenu());
+  }
+
+  /** Só para os testes: o ícone foi achado e carregado? (no pacote ele vem de `extraResources`) */
+  statusIcone(): { vazio: boolean; largura: number; altura: number; modelo: boolean } {
+    const img = this.imagem;
+    if (!img) return { vazio: true, largura: 0, altura: 0, modelo: false };
+    const { width, height } = img.getSize();
+    return { vazio: img.isEmpty(), largura: width, altura: height, modelo: img.isTemplateImage() };
   }
 
   /** Só para os testes: os itens como a pessoa os vê. */
