@@ -6,6 +6,8 @@ body {
   -webkit-user-select: text;
 }
 #app {
+  height: auto;
+  min-height: 100%;
   max-width: 520px;
   margin: 0 auto;
   padding: 20px 22px 32px;

@@ -52,6 +52,11 @@ html[data-material='solido'] {
   --r-win: 0px;
 }
 
+/* O contêiner das telas precisa da altura da janela para o rodapé ficar embaixo. */
+#app {
+  height: 100%;
+}
+
 button {
   font: inherit;
   color: inherit;

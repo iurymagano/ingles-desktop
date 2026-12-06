@@ -24,6 +24,19 @@ test('o chat é uma janela sempre no topo, sem moldura e com os textos em portug
   await expect(s.chat.getByRole('button', { name: /I'm looking forward to it/ })).toBeVisible();
 });
 
+test('o painel ocupa a janela inteira e o campo de texto fica no rodapé', async () => {
+  const janela = await s.chat.locator('.janela').boundingBox();
+  const campo = await s.chat.getByLabel('Frase para traduzir e explicar').boundingBox();
+  const conteudo = await s.app.evaluate(() => {
+    const j = (globalThis as unknown as { __ingles: { janelas: { janelaChat: Electron.BrowserWindow } } }).__ingles.janelas.janelaChat;
+    return j.getContentBounds();
+  });
+  expect(janela?.height).toBeCloseTo(conteudo.height, 0);
+  expect(janela?.width).toBeCloseTo(conteudo.width, 0);
+  // O campo termina a menos de 40 px do fim da janela (e não colado logo abaixo da lista, no meio).
+  expect((campo?.y ?? 0) + (campo?.height ?? 0)).toBeGreaterThan(conteudo.height - 40);
+});
+
 test('envia uma frase e mostra frase em inglês, tradução, trechos e exemplos', async () => {
   const caixa = s.chat.getByLabel('Frase para traduzir e explicar');
   await caixa.fill("If someone says 'I am great!', how do you respond?");
