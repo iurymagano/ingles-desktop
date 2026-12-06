@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { Menu, type MenuItemConstructorOptions, Tray, nativeImage } from 'electron';
+import { cliqueDaBandeja } from './clique-bandeja';
 import type { Janelas } from './janelas';
 
 export interface ItemMenuVisivel {
@@ -38,12 +39,16 @@ export class Bandeja {
     this.imagem = imagem;
     this.tray = new Tray(imagem);
     this.tray.setToolTip('Inglês Desktop');
-    if (process.platform === 'linux') {
-      // No Linux o clique no ícone nem sempre chega: o menu cobre tudo.
-    } else {
+    if (cliqueDaBandeja(process.platform) === 'alternar-chat') {
+      // Windows: o clique alterna o chat e o botão direito abre o menu.
       this.tray.on('click', () => this.janelas.alternarChat());
       this.tray.on('right-click', () => this.tray?.popUpContextMenu(this.montarMenu()));
+    } else if (process.platform === 'darwin') {
+      // macOS: qualquer clique abre o menu, montado na hora para refletir o estado atual.
+      this.tray.on('click', () => this.tray?.popUpContextMenu(this.montarMenu()));
+      this.tray.on('right-click', () => this.tray?.popUpContextMenu(this.montarMenu()));
     }
+    // Linux: o menu de contexto fixo (atualizar() o mantém em dia) é aberto pelo próprio ambiente.
     this.atualizar();
     this.janelas.aoMudar(() => this.atualizar());
   }
@@ -96,7 +101,7 @@ export class Bandeja {
 
   atualizar(): void {
     if (!this.tray) return;
-    // No mac e no Windows o menu só abre com o botão direito (o clique esquerdo alterna o chat).
+    // Só o Linux usa o menu de contexto fixo; no mac ele é aberto no clique e no Windows no botão direito.
     if (process.platform === 'linux') this.tray.setContextMenu(this.montarMenu());
   }
 

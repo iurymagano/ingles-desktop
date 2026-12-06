@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { cliqueDaBandeja } from '../../src/main/clique-bandeja';
 import { ArmazemJanelas } from '../../src/main/estado-janelas';
 import { ficarDentro, posicaoPadraoBolinha, posicaoPadraoChat, posicaoSeVisivel } from '../../src/main/geometria';
 import { materialDaJanela } from '../../src/main/material';
@@ -85,5 +86,13 @@ describe('ArmazemJanelas', () => {
     const c = new ArmazemJanelas(dir);
     expect(c.dados.chat).toBeNull();
     expect(c.dados.bolinha).toBeNull();
+  });
+});
+
+describe('cliqueDaBandeja', () => {
+  it('no mac e no Linux o clique abre o menu; no Windows alterna o chat', () => {
+    expect(cliqueDaBandeja('darwin')).toBe('menu');
+    expect(cliqueDaBandeja('linux')).toBe('menu');
+    expect(cliqueDaBandeja('win32')).toBe('alternar-chat');
   });
 });

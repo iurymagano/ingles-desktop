@@ -21,7 +21,7 @@ os testes e2e nem o empacotamento. Quando o repositório for criado, vale rodar 
 
 | Tema | macOS | Windows | Linux |
 | --- | --- | --- | --- |
-| Ícone | Barra de menus, imagem "template" (acompanha o tema claro/escuro). Sem ícone no Dock. | Bandeja do sistema (16 px, laranja). Clique abre/fecha o chat, botão direito abre o menu. | Bandeja, só pelo menu (o clique no ícone nem sempre chega). **GNOME puro não mostra bandeja**: precisa da extensão "AppIndicator and KStatusNotifierItem Support". KDE, XFCE e Cinnamon funcionam sem nada. |
+| Ícone | Barra de menus, imagem "template" (acompanha o tema claro/escuro). Sem ícone no Dock. O clique (esquerdo ou direito) abre o menu. | Bandeja do sistema (16 px, laranja). O clique abre/fecha o chat e o botão direito abre o menu. | Bandeja, com o menu como menu de contexto do ícone: o clique abre o menu (o evento de clique nem sempre chega no Linux). **GNOME puro não mostra bandeja**: precisa da extensão "AppIndicator and KStatusNotifierItem Support". KDE, XFCE e Cinnamon funcionam sem nada. |
 | Fundo translúcido | `vibrancy` "hud" com janela transparente (verificado em captura real). | `acrylic` no Windows 11 22H2 (build 22621) ou mais novo; antes disso, fundo escuro semitransparente. | Sem desfoque: fundo escuro semitransparente (depende do compositor). |
 | Fundo sólido | Preferências, "Fundo sólido": desliga qualquer transparência nos três sistemas (acessibilidade e compositores ruins). | idem | idem |
 | Sempre no topo | Nível "floating", visível em todos os espaços. Sobre apps em tela cheia depende do espaço; não foi forçado. | `floating`. Não aparece sobre jogos em tela cheia exclusiva. | Depende do gerenciador de janelas; no Wayland o pedido pode ser ignorado. |
@@ -46,6 +46,10 @@ empacotamento falha em vez de gerar um app sem voz.
   Não afeta a execução (o app roda e a suíte e2e passa).
 - Os ícones da bandeja ficam fora do `asar` (`extraResources`), porque o `Tray` lê pelo caminho do
   disco.
+
+A regra do clique fica em `src/main/clique-bandeja.ts` (testada em vitest). Abrir o menu da bandeja é
+um menu nativo do sistema, que o Playwright não alcança; por isso o e2e confere os itens e os cliques
+neles (`bandeja.itensVisiveis()` e `clicarItem()`), não o clique no ícone em si.
 
 ## Ganchos de teste
 
