@@ -1,0 +1,179 @@
+html,
+body {
+  background: #131316;
+  overflow-y: auto;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#app {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 20px 22px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.topo h1 {
+  font-size: 22px;
+  letter-spacing: -0.03em;
+  font-weight: 650;
+}
+.bloco {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.bloco h2 {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cab-campo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.rotulo {
+  font-size: 13px;
+  font-weight: 600;
+}
+.entrada {
+  width: 100%;
+  min-width: 0;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 13.5px;
+  outline: 0;
+  caret-color: var(--accent);
+}
+.entrada:focus {
+  border-color: rgba(245, 147, 59, 0.6);
+}
+.entrada:disabled {
+  opacity: 0.5;
+}
+select.entrada {
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--ink-2) 50%), linear-gradient(135deg, var(--ink-2) 50%, transparent 50%);
+  background-position: calc(100% - 16px) 50%, calc(100% - 11px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 30px;
+}
+select.entrada option {
+  background: #1d1d21;
+  color: var(--ink);
+}
+.linha {
+  display: flex;
+  gap: 8px;
+}
+.linha .entrada {
+  flex: 1;
+}
+.btn {
+  flex: none;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 7px 12px;
+  border-radius: 9px;
+  background: var(--surface-2);
+}
+.btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+}
+.btn:disabled {
+  opacity: 0.45;
+}
+.btn.primario {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.btn.primario:hover:not(:disabled) {
+  background: #f7a255;
+}
+.selo {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+  background: var(--surface);
+  border-radius: 999px;
+  padding: 2px 9px;
+}
+.selo.ligado {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.dica {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+.msg {
+  font-size: 12px;
+  min-height: 0;
+}
+.msg.ok {
+  color: var(--accent);
+}
+.msg.erro {
+  color: var(--danger);
+}
+.faixa {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.valor {
+  font-size: 12px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.marca {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.marca input {
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+}
+.aviso-cofre {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  background: var(--accent-soft);
+  border: 1px solid rgba(245, 147, 59, 0.35);
+  border-radius: 12px;
+  padding: 12px;
+  font-size: 13px;
+}
+.aviso-cofre svg.ic {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--accent);
+  margin-top: 1px;
+}
+.aviso-cofre p {
+  margin-top: 4px;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  line-height: 1.45;
+}

@@ -39,3 +39,14 @@ export function escolherVozNavegador<T extends VozNavegador>(vozes: readonly T[]
   }
   return melhor;
 }
+
+/** Vozes do Kokoro que acompanham o app (os arquivos de voz vêm dentro do pacote). */
+export const VOZES_KOKORO: ReadonlyArray<{ id: string; rotulo: string }> = [
+  { id: 'af_heart', rotulo: 'Heart (feminina, EUA)' },
+  { id: 'am_michael', rotulo: 'Michael (masculina, EUA)' },
+  { id: 'bf_emma', rotulo: 'Emma (feminina, Reino Unido)' },
+  { id: 'bm_george', rotulo: 'George (masculina, Reino Unido)' },
+];
+
+export const VELOCIDADE_MIN = 0.7;
+export const VELOCIDADE_MAX = 1.3;

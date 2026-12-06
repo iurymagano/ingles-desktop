@@ -72,7 +72,7 @@ export class ServicoVoz {
 
     if (vozFalsaAtiva(this.env)) {
       this.guardarMotor('falsa');
-      return { tipo: 'audio', motor: 'falsa', mime: 'audio/wav', dados: wavSilencioso(), velocidadeReproducao: velocidade };
+      return { tipo: 'audio', motor: 'falsa', mime: 'audio/wav', dados: wavSilencioso(0.6), velocidadeReproducao: velocidade };
     }
 
     const fishCred = this.credenciaisFish();

@@ -1,0 +1,291 @@
+import '../comum/base.css';
+import './prefs.css';
+import { VELOCIDADE_MAX, VELOCIDADE_MIN, VOZES_KOKORO } from '../../shared/vozes';
+import { rotuloMotor } from '../../shared/rotulos';
+import type { CampoSegredo, ConfigPublica, PreferenciaVoz } from '../../shared/tipos';
+import { api } from '../comum/api';
+import { h } from '../comum/dom';
+import { icone } from '../comum/icones';
+
+type Atualizador = (c: ConfigPublica) => void;
+const atualizadores: Atualizador[] = [];
+
+const OPCOES_VOZ: ReadonlyArray<{ valor: PreferenciaVoz; rotulo: string }> = [
+  { valor: 'auto', rotulo: 'Automática (Kokoro, depois Fish, depois a do sistema)' },
+  { valor: 'kokoro', rotulo: 'Kokoro (voz natural, roda no seu computador)' },
+  { valor: 'fish', rotulo: 'Fish Audio (precisa de chave e voz)' },
+  { valor: 'sistema', rotulo: 'Voz do sistema' },
+];
+
+function secao(titulo: string, ...filhos: Array<Node | null>): HTMLElement {
+  return h('section', { class: 'bloco' }, h('h2', null, titulo), ...filhos);
+}
+
+function linhaCampo(rotulo: string, controle: HTMLElement, dica?: string, idDica?: string): HTMLElement {
+  return h(
+    'div',
+    { class: 'campo' },
+    h('label', { class: 'rotulo', for: controle.id }, rotulo),
+    controle,
+    dica ? h('p', { class: 'dica', id: idDica }, dica) : null,
+  );
+}
+
+/** Campo de segredo (chave): mostra só "configurada" ou "não configurada", nunca o valor. */
+function campoSegredo(opcoes: {
+  campo: CampoSegredo;
+  rotulo: string;
+  placeholder: string;
+  estado: (c: ConfigPublica) => boolean;
+  dica?: string;
+  bloqueadoPorAmbiente?: (c: ConfigPublica) => string | null;
+}): HTMLElement {
+  const id = `seg-${opcoes.campo}`;
+  const entrada = h('input', {
+    id,
+    class: 'entrada',
+    type: 'password',
+    autocomplete: 'off',
+    spellcheck: 'false',
+    placeholder: opcoes.placeholder,
+    'aria-describedby': `${id}-msg`,
+  });
+  const selo = h('span', { class: 'selo' });
+  const msg = h('p', { class: 'msg', id: `${id}-msg`, role: 'status' });
+  const salvar = h('button', { class: 'btn primario', type: 'button' }, 'Salvar');
+  const remover = h('button', { class: 'btn', type: 'button' }, 'Remover');
+  const nota = h('p', { class: 'dica' });
+
+  let cripto = true;
+  const habilitar = () => {
+    entrada.disabled = !cripto;
+    salvar.disabled = !cripto;
+  };
+
+  async function aoSalvar(): Promise<void> {
+    const valor = entrada.value;
+    if (!valor.trim()) {
+      msg.className = 'msg erro';
+      msg.textContent = 'Cole a chave no campo antes de salvar.';
+      return;
+    }
+    salvar.disabled = true;
+    const r = await api.config.salvarSegredo(opcoes.campo, valor);
+    // O valor sai do campo na hora, tenha dado certo ou não.
+    entrada.value = '';
+    habilitar();
+    msg.className = r.ok ? 'msg ok' : 'msg erro';
+    msg.textContent = r.ok ? 'Salva com segurança neste computador.' : (r.mensagem ?? 'Não consegui salvar.');
+  }
+  salvar.addEventListener('click', () => void aoSalvar());
+  entrada.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') void aoSalvar();
+  });
+  remover.addEventListener('click', async () => {
+    await api.config.removerSegredo(opcoes.campo);
+    msg.className = 'msg ok';
+    msg.textContent = 'Removida.';
+  });
+
+  atualizadores.push((c) => {
+    const ok = opcoes.estado(c);
+    cripto = c.criptoDisponivel;
+    selo.textContent = ok ? 'configurada' : 'não configurada';
+    selo.className = ok ? 'selo ligado' : 'selo';
+    remover.hidden = !ok;
+    const ambiente = opcoes.bloqueadoPorAmbiente?.(c) ?? null;
+    nota.textContent = ambiente ?? '';
+    nota.hidden = !ambiente;
+    habilitar();
+  });
+
+  return h(
+    'div',
+    { class: 'campo' },
+    h('div', { class: 'cab-campo' }, h('label', { class: 'rotulo', for: id }, opcoes.rotulo), selo),
+    h('div', { class: 'linha' }, entrada, salvar, remover),
+    nota,
+    opcoes.dica ? h('p', { class: 'dica' }, opcoes.dica) : null,
+    msg,
+  );
+}
+
+function montar(raiz: HTMLElement): void {
+  // ---- aviso quando não há cofre de senhas (Linux sem keyring) ----
+  const semCofre = h(
+    'div',
+    { class: 'aviso-cofre', role: 'alert', hidden: true },
+    icone('alerta'),
+    h(
+      'div',
+      null,
+      h('b', null, 'Este computador não tem um cofre de senhas.'),
+      h(
+        'p',
+        null,
+        'Por segurança o app não guarda chaves em texto puro. Defina as variáveis de ambiente ANTHROPIC_API_KEY (e, se quiser a voz da Fish, FISH_API_KEY e FISH_VOICE_ID) e abra o app de novo. No Linux, instalar o GNOME Keyring ou o KWallet também resolve.',
+      ),
+    ),
+  );
+  atualizadores.push((c) => {
+    semCofre.hidden = c.criptoDisponivel;
+  });
+
+  // ---- Claude ----
+  const modelo = h('input', {
+    id: 'modelo',
+    class: 'entrada',
+    type: 'text',
+    autocomplete: 'off',
+    spellcheck: 'false',
+    maxlength: 100,
+  });
+  const modeloMsg = h('p', { class: 'dica' });
+  const salvarModelo = async () => {
+    await api.config.salvar({ modelo: modelo.value.trim() });
+  };
+  modelo.addEventListener('change', () => void salvarModelo());
+  modelo.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') void salvarModelo();
+  });
+  atualizadores.push((c) => {
+    modelo.placeholder = c.modeloPadrao;
+    if (document.activeElement !== modelo) modelo.value = c.modelo;
+    modelo.disabled = c.modeloPorAmbiente;
+    modeloMsg.textContent = c.modeloPorAmbiente
+      ? 'O modelo está definido pela variável de ambiente AI_MODEL.'
+      : `Deixe vazio para usar o padrão (${c.modeloPadrao}).`;
+  });
+
+  const blocoClaude = secao(
+    'Tutor (Claude)',
+    campoSegredo({
+      campo: 'claude',
+      rotulo: 'Chave da API do Claude',
+      placeholder: 'Cole a chave aqui',
+      estado: (c) => c.chaveClaude === 'configurada',
+      dica: 'A chave fica criptografada no cofre do sistema e nunca volta para esta tela.',
+      bloqueadoPorAmbiente: (c) =>
+        c.chaveClaudeOrigem === 'ambiente'
+          ? 'A chave atual vem da variável de ambiente ANTHROPIC_API_KEY, que tem prioridade sobre a salva aqui.'
+          : null,
+    }),
+    linhaCampo('Modelo', modelo),
+    modeloMsg,
+  );
+
+  // ---- Voz ----
+  const voz = h(
+    'select',
+    { id: 'voz', class: 'entrada' },
+    ...OPCOES_VOZ.map((o) => h('option', { value: o.valor }, o.rotulo)),
+  );
+  voz.addEventListener('change', () => void api.config.salvar({ voz: voz.value as PreferenciaVoz }));
+
+  const vozKokoro = h(
+    'select',
+    { id: 'voz-kokoro', class: 'entrada' },
+    ...VOZES_KOKORO.map((v) => h('option', { value: v.id }, v.rotulo)),
+  );
+  vozKokoro.addEventListener('change', () => void api.config.salvar({ vozKokoro: vozKokoro.value }));
+
+  const velocidade = h('input', {
+    id: 'velocidade',
+    class: 'faixa',
+    type: 'range',
+    min: VELOCIDADE_MIN,
+    max: VELOCIDADE_MAX,
+    step: 0.05,
+    value: 1,
+  });
+  const velocidadeValor = h('output', { class: 'valor', for: 'velocidade' }, '1,00x');
+  const textoVelocidade = (v: number) => `${v.toFixed(2).replace('.', ',')}x`;
+  velocidade.addEventListener('input', () => {
+    velocidadeValor.textContent = textoVelocidade(Number(velocidade.value));
+  });
+  velocidade.addEventListener('change', () => void api.config.salvar({ velocidade: Number(velocidade.value) }));
+
+  const ultimoMotor = h('p', { class: 'dica' });
+  atualizadores.push((c) => {
+    voz.value = c.voz;
+    vozKokoro.value = c.vozKokoro;
+    if (document.activeElement !== velocidade) velocidade.value = String(c.velocidade);
+    velocidadeValor.textContent = textoVelocidade(c.velocidade);
+    const nome = rotuloMotor(c.ultimoMotorVoz);
+    ultimoMotor.textContent = nome ? `Última voz usada: ${nome}.` : 'Nenhuma fala ainda nesta sessão.';
+  });
+
+  const blocoVoz = secao(
+    'Voz em inglês',
+    linhaCampo('Voz', voz),
+    linhaCampo('Voz do Kokoro', vozKokoro, 'Na primeira vez o app baixa o modelo (cerca de 90 MB) e depois funciona sem internet.'),
+    h(
+      'div',
+      { class: 'campo' },
+      h('div', { class: 'cab-campo' }, h('label', { class: 'rotulo', for: 'velocidade' }, 'Velocidade'), velocidadeValor),
+      velocidade,
+    ),
+    ultimoMotor,
+  );
+
+  // ---- Fish (opcional) ----
+  const blocoFish = secao(
+    'Fish Audio (opcional)',
+    h('p', { class: 'dica' }, 'Só é usada se você informar a chave e o identificador da voz. Sem isso, o app usa o Kokoro.'),
+    campoSegredo({
+      campo: 'fishChave',
+      rotulo: 'Chave da Fish Audio',
+      placeholder: 'Cole a chave aqui',
+      estado: (c) => c.fishChave === 'configurada',
+    }),
+    campoSegredo({
+      campo: 'fishVoiceId',
+      rotulo: 'Identificador da voz (reference_id)',
+      placeholder: 'Cole o identificador aqui',
+      estado: (c) => c.fishVoiceId === 'configurado',
+    }),
+  );
+
+  // ---- Aparência ----
+  const solido = h('input', { id: 'solido', type: 'checkbox' });
+  solido.addEventListener('change', () => void api.config.salvar({ fundoSolido: solido.checked }));
+  atualizadores.push((c) => {
+    solido.checked = c.fundoSolido;
+  });
+  const blocoAparencia = secao(
+    'Aparência',
+    h(
+      'label',
+      { class: 'marca', for: 'solido' },
+      solido,
+      h('span', null, 'Fundo sólido (sem translucidez)'),
+    ),
+    h('p', { class: 'dica' }, 'Use se o fundo transparente ficar estranho ou difícil de ler no seu computador.'),
+  );
+
+  raiz.append(
+    h('header', { class: 'topo' }, h('h1', null, 'Preferências')),
+    semCofre,
+    blocoClaude,
+    blocoVoz,
+    blocoFish,
+    blocoAparencia,
+  );
+}
+
+async function iniciar(): Promise<void> {
+  const raiz = document.getElementById('app');
+  if (!raiz) return;
+  montar(raiz);
+  const aplicar = (c: ConfigPublica) => {
+    document.documentElement.dataset.plataforma = c.plataforma;
+    for (const a of atualizadores) a(c);
+  };
+  api.config.aoMudar(aplicar);
+  aplicar(await api.config.obter());
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') window.close();
+  });
+}
+
+void iniciar();

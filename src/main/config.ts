@@ -8,22 +8,13 @@ import type {
   PreferenciasEditaveis,
   ResultadoSegredo,
 } from '../shared/tipos';
+import { VELOCIDADE_MAX, VELOCIDADE_MIN, VOZES_KOKORO } from '../shared/vozes';
 import { escreverJsonAtomico, lerJson } from './arquivos';
 import type { Cofre } from './cofre';
 import { MODELO_PADRAO } from './tutor/cliente';
 import { registrarSegredo } from './tutor/sanitizar';
 
-export const VOZES_KOKORO: ReadonlyArray<{ id: string; rotulo: string }> = [
-  { id: 'af_heart', rotulo: 'Heart (feminina, EUA)' },
-  { id: 'am_michael', rotulo: 'Michael (masculina, EUA)' },
-  { id: 'bf_emma', rotulo: 'Emma (feminina, Reino Unido)' },
-  { id: 'bm_george', rotulo: 'George (masculina, Reino Unido)' },
-];
-
 const VOZES_PREFERIDAS: PreferenciaVoz[] = ['auto', 'kokoro', 'fish', 'sistema'];
-
-export const VELOCIDADE_MIN = 0.7;
-export const VELOCIDADE_MAX = 1.3;
 
 interface PreferenciasArquivo extends PreferenciasEditaveis {
   versao: 1;
@@ -68,6 +59,8 @@ function vazio(s: string | undefined): string | null {
   const t = s?.trim();
   return t ? t : null;
 }
+
+export { VELOCIDADE_MAX, VELOCIDADE_MIN, VOZES_KOKORO };
 
 export class ConfigMain {
   private readonly arquivoPrefs: string;

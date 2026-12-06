@@ -6,6 +6,7 @@ import { Bandeja } from './bandeja';
 import { cofreDeTeste, cofreDoElectron } from './cofre';
 import { ConfigMain } from './config';
 import { ArmazemJanelas } from './estado-janelas';
+import { registrarIpc } from './ipc';
 import { Janelas } from './janelas';
 import { RepositorioPalavras } from './palavras';
 import { ServicoVoz } from './voz';
@@ -41,7 +42,13 @@ async function iniciar(): Promise<void> {
   session.defaultSession.setPermissionCheckHandler(() => false);
 
   const dados = app.getPath('userData');
-  const cofre = modoTeste && process.env.INGLES_COFRE === 'falso' ? cofreDeTeste() : cofreDoElectron(safeStorage);
+  // INGLES_COFRE (só em modo de teste): "falso" cifra de mentira; "indisponivel" simula um Linux sem keyring.
+  const cofre =
+    modoTeste && process.env.INGLES_COFRE === 'falso'
+      ? cofreDeTeste()
+      : modoTeste && process.env.INGLES_COFRE === 'indisponivel'
+        ? cofreDeTeste(false)
+        : cofreDoElectron(safeStorage);
   const config = new ConfigMain({ dir: dados, cofre });
   const palavras = new RepositorioPalavras(dados);
   const armazem = new ArmazemJanelas(dados);
@@ -63,7 +70,6 @@ async function iniciar(): Promise<void> {
     }),
   });
 
-  const { registrarIpc } = await import('./ipc');
   registrarIpc({ janelas, config, palavras, voz });
 
   const bandeja = new Bandeja(janelas, join(app.getAppPath(), 'resources'), () => app.quit());
