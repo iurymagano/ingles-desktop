@@ -67,7 +67,9 @@ export interface ConfigPublica {
   chaveClaude: 'configurada' | 'nao-configurada';
   chaveClaudeOrigem: OrigemChave;
   fishChave: 'configurada' | 'nao-configurada';
+  fishChaveOrigem: OrigemChave;
   fishVoiceId: 'configurado' | 'nao-configurado';
+  fishVoiceIdOrigem: OrigemChave;
   /** false = sem keyring (ex.: Linux sem libsecret): não dá para guardar chaves no app. */
   criptoDisponivel: boolean;
   ultimoMotorVoz: MotorVoz | null;

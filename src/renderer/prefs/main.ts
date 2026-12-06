@@ -2,7 +2,7 @@ import '../comum/base.css';
 import './prefs.css';
 import { VELOCIDADE_MAX, VELOCIDADE_MIN, VOZES_KOKORO } from '../../shared/vozes';
 import { rotuloMotor } from '../../shared/rotulos';
-import type { CampoSegredo, ConfigPublica, PreferenciaVoz } from '../../shared/tipos';
+import type { CampoSegredo, ConfigPublica, OrigemChave, PreferenciaVoz } from '../../shared/tipos';
 import { api } from '../comum/api';
 import { h } from '../comum/dom';
 import { icone } from '../comum/icones';
@@ -38,7 +38,10 @@ function campoSegredo(opcoes: {
   placeholder: string;
   estado: (c: ConfigPublica) => boolean;
   dica?: string;
-  bloqueadoPorAmbiente?: (c: ConfigPublica) => string | null;
+  /** Diz de onde vem o valor que está valendo. Se vier da variável de ambiente, não há o que remover aqui. */
+  origem: (c: ConfigPublica) => OrigemChave;
+  /** Aviso extra quando o valor vem da variável de ambiente. */
+  avisoDoAmbiente?: string;
 }): HTMLElement {
   const id = `seg-${opcoes.campo}`;
   const entrada = h('input', {
@@ -90,12 +93,13 @@ function campoSegredo(opcoes: {
   atualizadores.push((c) => {
     const ok = opcoes.estado(c);
     cripto = c.criptoDisponivel;
-    selo.textContent = ok ? 'configurada' : 'não configurada';
+    const doAmbiente = ok && opcoes.origem(c) === 'ambiente';
+    selo.textContent = doAmbiente ? 'configurada pela variável de ambiente' : ok ? 'configurada' : 'não configurada';
     selo.className = ok ? 'selo ligado' : 'selo';
-    remover.hidden = !ok;
-    const ambiente = opcoes.bloqueadoPorAmbiente?.(c) ?? null;
-    nota.textContent = ambiente ?? '';
-    nota.hidden = !ambiente;
+    // Remover só apaga o que foi salvo aqui; um valor que vem do ambiente não some por este botão.
+    remover.hidden = !ok || doAmbiente;
+    nota.textContent = doAmbiente ? (opcoes.avisoDoAmbiente ?? '') : '';
+    nota.hidden = !doAmbiente || !opcoes.avisoDoAmbiente;
     habilitar();
   });
 
@@ -165,10 +169,8 @@ function montar(raiz: HTMLElement): void {
       placeholder: 'Cole a chave aqui',
       estado: (c) => c.chaveClaude === 'configurada',
       dica: 'A chave fica criptografada no cofre do sistema e nunca volta para esta tela.',
-      bloqueadoPorAmbiente: (c) =>
-        c.chaveClaudeOrigem === 'ambiente'
-          ? 'A chave atual vem da variável de ambiente ANTHROPIC_API_KEY, que tem prioridade sobre a salva aqui.'
-          : null,
+      origem: (c) => c.chaveClaudeOrigem,
+      avisoDoAmbiente: 'A variável ANTHROPIC_API_KEY tem prioridade sobre uma chave salva aqui. Para usar a das Preferências, tire a variável do ambiente e reabra o app.',
     }),
     linhaCampo('Modelo', modelo),
     modeloMsg,
@@ -237,12 +239,16 @@ function montar(raiz: HTMLElement): void {
       rotulo: 'Chave da Fish Audio',
       placeholder: 'Cole a chave aqui',
       estado: (c) => c.fishChave === 'configurada',
+      origem: (c) => c.fishChaveOrigem,
+      avisoDoAmbiente: 'A variável FISH_API_KEY tem prioridade sobre uma chave salva aqui.',
     }),
     campoSegredo({
       campo: 'fishVoiceId',
       rotulo: 'Identificador da voz (reference_id)',
       placeholder: 'Cole o identificador aqui',
       estado: (c) => c.fishVoiceId === 'configurado',
+      origem: (c) => c.fishVoiceIdOrigem,
+      avisoDoAmbiente: 'A variável FISH_VOICE_ID tem prioridade sobre um identificador salvo aqui.',
     }),
   );
 

@@ -114,8 +114,13 @@ export class ConfigMain {
   }
 
   origemChaveClaude(): OrigemChave {
-    if (vazio(this.env.ANTHROPIC_API_KEY)) return 'ambiente';
-    return this.decifrarCampo('claude') ? 'preferencias' : null;
+    return this.origemDoCampo('claude', 'ANTHROPIC_API_KEY');
+  }
+
+  /** De onde vem o valor que está valendo: da variável de ambiente (tem prioridade) ou do cofre. */
+  private origemDoCampo(campo: CampoSegredo, variavel: string): OrigemChave {
+    if (vazio(this.env[variavel])) return 'ambiente';
+    return this.decifrarCampo(campo) ? 'preferencias' : null;
   }
 
   obterFishChave(): string | null {
@@ -199,7 +204,9 @@ export class ConfigMain {
       chaveClaude: this.obterChaveClaude() ? 'configurada' : 'nao-configurada',
       chaveClaudeOrigem: this.origemChaveClaude(),
       fishChave: this.obterFishChave() ? 'configurada' : 'nao-configurada',
+      fishChaveOrigem: this.origemDoCampo('fishChave', 'FISH_API_KEY'),
       fishVoiceId: this.obterFishVoiceId() ? 'configurado' : 'nao-configurado',
+      fishVoiceIdOrigem: this.origemDoCampo('fishVoiceId', 'FISH_VOICE_ID'),
       criptoDisponivel: this.cofre.disponivel(),
       ultimoMotorVoz: this.motor,
       plataforma: this.plataforma,

@@ -56,6 +56,29 @@ test('sem chave do Claude: erro amigável leva às Preferências, onde a chave f
   }
 });
 
+test('chave vinda da variável de ambiente: diz a origem e não oferece "Remover"', async () => {
+  const s = await abrirApp({ ANTHROPIC_API_KEY: CHAVE_DE_TESTE, FISH_API_KEY: CHAVE_DE_TESTE });
+  try {
+    await s.app.evaluate(() => {
+      (globalThis as unknown as { __ingles: { janelas: { abrirPreferencias(): void } } }).__ingles.janelas.abrirPreferencias();
+    });
+    const prefs = await paginaDe(s.app, '/prefs/');
+    const campoClaude = prefs.locator('.campo', { has: prefs.getByLabel('Chave da API do Claude') });
+    await expect(campoClaude.locator('.selo')).toHaveText('configurada pela variável de ambiente');
+    await expect(campoClaude.getByRole('button', { name: 'Remover' })).toBeHidden();
+    await expect(campoClaude).toContainText('ANTHROPIC_API_KEY');
+    // A Fish segue a mesma regra; o identificador da voz (sem variável) continua "não configurada".
+    const campoFish = prefs.locator('.campo', { has: prefs.getByLabel('Chave da Fish Audio') });
+    await expect(campoFish.locator('.selo')).toHaveText('configurada pela variável de ambiente');
+    await expect(campoFish.getByRole('button', { name: 'Remover' })).toBeHidden();
+    const voz = prefs.locator('.campo', { has: prefs.getByLabel('Identificador da voz (reference_id)') });
+    await expect(voz.locator('.selo')).toHaveText('não configurada');
+    expect(await prefs.locator('body').innerText()).not.toContain(CHAVE_DE_TESTE);
+  } finally {
+    await s.encerrar();
+  }
+});
+
 test('a chave salva passa pelo cofre: o valor não aparece solto em nenhum arquivo do app', async () => {
   // O cofre falso só põe um prefixo; o que importa é que o valor não aparece "solto" em nenhum JSON.
   const s = await abrirApp({ INGLES_TUTOR: '' });

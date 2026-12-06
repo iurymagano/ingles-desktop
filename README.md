@@ -51,6 +51,9 @@ o app só mostra "configurada" ou "não configurada".
 
 - A chave só existe no processo principal. A janela do chat conversa com ele por IPC e nunca a vê.
 - Ela não é gravada no repositório, no pacote, em logs nem em texto puro no disco.
+- Se a chave vem da variável de ambiente (`ANTHROPIC_API_KEY`, `FISH_API_KEY` ou `FISH_VOICE_ID`), as
+  Preferências mostram "configurada pela variável de ambiente" e não oferecem "Remover": a variável
+  tem prioridade sobre o que foi salvo e só sai tirando-a do ambiente.
 - **Linux sem cofre de senhas** (sem GNOME Keyring/KWallet): o app **não** guarda a chave em texto
   puro. As Preferências avisam e o caminho é definir `ANTHROPIC_API_KEY` no ambiente antes de abrir.
 
@@ -58,7 +61,7 @@ o app só mostra "configurada" ou "não configurada".
 
 | O quê | Como |
 | --- | --- |
-| Abrir ou fechar o chat | Clique no ícone da bandeja (no Linux, use o menu) ou `Option + Espaço` (macOS) / `Ctrl + Alt + Espaço` |
+| Abrir ou fechar o chat | Atalho `Option + Espaço` (macOS) ou `Ctrl + Alt + Espaço` (Windows e Linux); no Windows, também o clique no ícone da bandeja; nos outros, o item "Abrir chat" do menu |
 | Enviar a frase | `Enter` |
 | Quebrar a linha | `Shift + Enter` |
 | Fechar o chat | `Esc` ou o botão de fechar (o app continua na bandeja) |
@@ -67,6 +70,8 @@ o app só mostra "configurada" ou "não configurada".
 | Sempre no topo | Item do menu da bandeja (ligado por padrão) |
 
 O menu da bandeja tem: **Abrir chat**, **Modo bolinha**, **Sempre no topo**, **Preferências...** e **Sair**.
+Ele abre com o **clique no ícone** no macOS e no Linux. No Windows, o clique alterna o chat e o
+**botão direito** abre o menu.
 No modo bolinha, o chat some e uma bolinha de 56 px fica no canto inferior direito da tela; arraste
 para mudar de lugar e clique para voltar ao chat.
 

@@ -42,6 +42,15 @@ describe('ConfigMain: chaves', () => {
     expect(c2.publica().chaveClaudeOrigem).toBe('ambiente');
   });
 
+  it('informa a origem de cada segredo da Fish (ambiente, preferências ou nenhuma)', () => {
+    const c = new ConfigMain({ dir, cofre: cofreDeTeste(), env: { FISH_API_KEY: 'chave-do-ambiente' } });
+    c.salvarSegredo('fishVoiceId', 'voz-salva');
+    const p = c.publica();
+    expect(p.fishChaveOrigem).toBe('ambiente');
+    expect(p.fishVoiceIdOrigem).toBe('preferencias');
+    expect(p.chaveClaudeOrigem).toBeNull();
+  });
+
   it('sem cofre (Linux sem keyring): não grava em texto puro e orienta a usar a variável', () => {
     const c = new ConfigMain({ dir, cofre: cofreDeTeste(false), env: {} });
     const r = c.salvarSegredo('claude', SEGREDO);
