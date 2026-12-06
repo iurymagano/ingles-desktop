@@ -1,0 +1,100 @@
+import { join } from 'node:path';
+import { config as carregarEnv } from 'dotenv';
+import { app, globalShortcut, safeStorage, session } from 'electron';
+import { CANAL } from '../shared/canais';
+import { Bandeja } from './bandeja';
+import { cofreDeTeste, cofreDoElectron } from './cofre';
+import { ConfigMain } from './config';
+import { ArmazemJanelas } from './estado-janelas';
+import { Janelas } from './janelas';
+import { RepositorioPalavras } from './palavras';
+import { ServicoVoz } from './voz';
+import { criarMotorKokoro } from './voz/kokoro';
+import { resumoSeguroDeErro } from './tutor/sanitizar';
+
+const modoTeste = process.env.INGLES_TESTE === '1';
+
+// Em desenvolvimento a chave pode vir de um .env local (ignorado pelo git). Nunca nos testes
+// (para um .env real do desenvolvedor não entrar no e2e) nem no app empacotado.
+if (!app.isPackaged && !modoTeste) {
+  carregarEnv({ path: join(app.getAppPath(), '.env'), quiet: true });
+}
+
+// Pasta de dados própria nos testes, para não tocar nos dados reais do usuário.
+if (modoTeste && process.env.INGLES_USERDATA) {
+  app.setPath('userData', process.env.INGLES_USERDATA);
+}
+
+app.setName('Inglês Desktop');
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  void iniciar();
+}
+
+async function iniciar(): Promise<void> {
+  await app.whenReady();
+
+  // Nenhuma permissão extra (câmera, microfone, notificações...) é concedida às páginas.
+  session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
+  session.defaultSession.setPermissionCheckHandler(() => false);
+
+  const dados = app.getPath('userData');
+  const cofre = modoTeste && process.env.INGLES_COFRE === 'falso' ? cofreDeTeste() : cofreDoElectron(safeStorage);
+  const config = new ConfigMain({ dir: dados, cofre });
+  const palavras = new RepositorioPalavras(dados);
+  const armazem = new ArmazemJanelas(dados);
+
+  const janelas = new Janelas({
+    config,
+    armazem,
+    preload: join(__dirname, '../preload/index.js'),
+    pastaRenderer: join(__dirname, '../renderer'),
+    urlDev: process.env.ELECTRON_RENDERER_URL,
+    modoTeste,
+  });
+
+  const voz = new ServicoVoz({
+    config,
+    kokoro: criarMotorKokoro({
+      dirModelos: process.env.INGLES_MODELOS || join(dados, 'modelos'),
+      aoStatus: (s) => janelas.enviarParaTodas(CANAL.vozStatus, s),
+    }),
+  });
+
+  const { registrarIpc } = await import('./ipc');
+  registrarIpc({ janelas, config, palavras, voz });
+
+  const bandeja = new Bandeja(janelas, join(app.getAppPath(), 'resources'), () => app.quit());
+  bandeja.criar();
+
+  // Atalho global: Option+Espaço no mac, Ctrl+Alt+Espaço nos outros (Alt+Espaço abre o menu da janela no Windows).
+  const atalho = process.platform === 'darwin' ? 'Alt+Space' : 'Control+Alt+Space';
+  try {
+    if (!modoTeste && globalShortcut.register(atalho, () => janelas.alternarChat())) bandeja.definirAtalho(atalho);
+  } catch (erro) {
+    console.error(`[app] não consegui registrar o atalho: ${resumoSeguroDeErro(erro)}`);
+  }
+
+  app.dock?.hide();
+  janelas.iniciar();
+  setTimeout(() => voz.preaquecer(), 1500);
+
+  app.on('second-instance', () => janelas.abrirChat());
+  app.on('before-quit', () => {
+    janelas.prepararSaida();
+    voz.parar();
+    armazem.gravar();
+  });
+  app.on('will-quit', () => {
+    globalShortcut.unregisterAll();
+    bandeja.destruir();
+  });
+  // O app vive na bandeja: fechar as janelas não encerra.
+  app.on('window-all-closed', () => undefined);
+
+  if (modoTeste) {
+    (globalThis as unknown as { __ingles: unknown }).__ingles = { janelas, bandeja, config, palavras, voz };
+  }
+}

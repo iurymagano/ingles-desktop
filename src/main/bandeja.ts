@@ -1,0 +1,116 @@
+import { join } from 'node:path';
+import { Menu, type MenuItemConstructorOptions, Tray, nativeImage } from 'electron';
+import type { Janelas } from './janelas';
+
+export interface ItemMenuVisivel {
+  label: string;
+  type: string;
+  checked: boolean;
+  accelerator?: string | undefined;
+}
+
+/**
+ * Ícone da barra de menus (mac) ou da bandeja (Windows/Linux) com o menu:
+ * Abrir chat, Modo bolinha, Sempre no topo, Preferências, Sair.
+ */
+export class Bandeja {
+  private tray: Tray | null = null;
+  private atalho: string | null = null;
+
+  constructor(
+    private readonly janelas: Janelas,
+    private readonly pastaRecursos: string,
+    private readonly sair: () => void,
+  ) {}
+
+  /** Atalho global que foi registrado (para mostrar no menu). */
+  definirAtalho(acelerador: string | null): void {
+    this.atalho = acelerador;
+    this.atualizar();
+  }
+
+  criar(): void {
+    const imagem = this.carregarIcone();
+    this.tray = new Tray(imagem);
+    this.tray.setToolTip('Inglês Desktop');
+    if (process.platform === 'linux') {
+      // No Linux o clique no ícone nem sempre chega: o menu cobre tudo.
+    } else {
+      this.tray.on('click', () => this.janelas.alternarChat());
+      this.tray.on('right-click', () => this.tray?.popUpContextMenu(this.montarMenu()));
+    }
+    this.atualizar();
+    this.janelas.aoMudar(() => this.atualizar());
+  }
+
+  destruir(): void {
+    this.tray?.destroy();
+    this.tray = null;
+  }
+
+  private carregarIcone() {
+    if (process.platform === 'darwin') {
+      const img = nativeImage.createFromPath(join(this.pastaRecursos, 'bandejaTemplate.png'));
+      img.setTemplateImage(true);
+      return img;
+    }
+    const img = nativeImage.createFromPath(join(this.pastaRecursos, 'bandeja.png'));
+    return process.platform === 'win32' ? img.resize({ width: 16, height: 16 }) : img;
+  }
+
+  private modelo(): MenuItemConstructorOptions[] {
+    const cmd = process.platform === 'darwin' ? 'Command' : 'Control';
+    return [
+      {
+        label: 'Abrir chat',
+        ...(this.atalho ? { accelerator: this.atalho } : {}),
+        click: () => this.janelas.abrirChat(),
+      },
+      {
+        label: 'Modo bolinha',
+        type: 'checkbox',
+        checked: this.janelas.modoBolinha,
+        click: (item) => this.janelas.definirBolinha(item.checked),
+      },
+      {
+        label: 'Sempre no topo',
+        type: 'checkbox',
+        checked: this.janelas.sempreNoTopo,
+        click: (item) => this.janelas.definirSempreNoTopo(item.checked),
+      },
+      { type: 'separator' },
+      { label: 'Preferências...', accelerator: `${cmd}+,`, click: () => this.janelas.abrirPreferencias() },
+      { type: 'separator' },
+      { label: 'Sair', accelerator: `${cmd}+Q`, click: () => this.sair() },
+    ];
+  }
+
+  montarMenu(): Menu {
+    return Menu.buildFromTemplate(this.modelo());
+  }
+
+  atualizar(): void {
+    if (!this.tray) return;
+    // No mac e no Windows o menu só abre com o botão direito (o clique esquerdo alterna o chat).
+    if (process.platform === 'linux') this.tray.setContextMenu(this.montarMenu());
+  }
+
+  /** Só para os testes: os itens como a pessoa os vê. */
+  itensVisiveis(): ItemMenuVisivel[] {
+    return this.montarMenu().items.map((i) => ({
+      label: i.label,
+      type: i.type,
+      checked: i.checked,
+      accelerator: i.accelerator ?? undefined,
+    }));
+  }
+
+  /** Só para os testes: clica num item pelo texto, como faria o usuário. */
+  clicarItem(label: string): boolean {
+    const menu = this.montarMenu();
+    const item = menu.items.find((i) => i.label === label);
+    if (!item) return false;
+    item.click();
+    return true;
+  }
+}

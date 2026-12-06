@@ -1,0 +1,51 @@
+import { contextBridge, ipcRenderer } from 'electron';
+import { CANAL } from '../shared/canais';
+import type { ApiIngles } from '../shared/tipos';
+
+/** Assina um canal e devolve a função que cancela a assinatura. */
+function assinar<T>(canal: string, cb: (valor: T) => void): () => void {
+  const ouvinte = (_e: Electron.IpcRendererEvent, valor: T) => cb(valor);
+  ipcRenderer.on(canal, ouvinte);
+  return () => ipcRenderer.removeListener(canal, ouvinte);
+}
+
+// A superfície mínima que o renderer pode usar. Nenhum segredo passa por aqui.
+const api: ApiIngles = {
+  estado: {
+    obter: () => ipcRenderer.invoke(CANAL.estadoObter),
+    aoMudar: (cb) => assinar(CANAL.estadoMudou, cb),
+    definirBolinha: (ligada) => ipcRenderer.invoke(CANAL.estadoBolinha, ligada),
+    fecharChat: () => ipcRenderer.invoke(CANAL.chatFechar),
+    abrirPreferencias: () => ipcRenderer.invoke(CANAL.prefsAbrir),
+  },
+  tutor: {
+    perguntar: (texto) => ipcRenderer.invoke(CANAL.tutorPerguntar, texto),
+  },
+  palavras: {
+    listar: () => ipcRenderer.invoke(CANAL.palavrasListar),
+    salvar: (p) => ipcRenderer.invoke(CANAL.palavrasSalvar, p),
+    remover: (id) => ipcRenderer.invoke(CANAL.palavrasRemover, id),
+    aoMudar: (cb) => assinar(CANAL.palavrasMudou, cb),
+  },
+  voz: {
+    falar: (texto) => ipcRenderer.invoke(CANAL.vozFalar, texto),
+    falarNativo: (texto) => ipcRenderer.invoke(CANAL.vozFalarNativo, texto),
+    parar: () => ipcRenderer.invoke(CANAL.vozParar),
+    registrarMotor: (m) => ipcRenderer.send(CANAL.vozMotor, m),
+    aoMudarStatus: (cb) => assinar(CANAL.vozStatus, cb),
+  },
+  config: {
+    obter: () => ipcRenderer.invoke(CANAL.configObter),
+    salvar: (p) => ipcRenderer.invoke(CANAL.configSalvar, p),
+    salvarSegredo: (campo, valor) => ipcRenderer.invoke(CANAL.configSegredo, campo, valor),
+    removerSegredo: (campo) => ipcRenderer.invoke(CANAL.configRemoverSegredo, campo),
+    aoMudar: (cb) => assinar(CANAL.configMudou, cb),
+  },
+  orbe: {
+    clicar: () => ipcRenderer.send(CANAL.orbeClicar),
+    arrastar: (dx, dy) => ipcRenderer.send(CANAL.orbeArrastar, dx, dy),
+    soltar: () => ipcRenderer.send(CANAL.orbeSoltar),
+  },
+};
+
+contextBridge.exposeInMainWorld('ingles', api);
