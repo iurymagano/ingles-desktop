@@ -22,7 +22,7 @@
     "tests",
     "scripts/*.ts",
     "electron.vite.config.ts",
-    "vitest.config.ts",
+    "vitest.config.mts",
     "playwright.config.ts"
   ]
 }

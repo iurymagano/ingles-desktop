@@ -1,0 +1,215 @@
+import { join } from 'node:path';
+import type {
+  CampoSegredo,
+  ConfigPublica,
+  MotorVoz,
+  OrigemChave,
+  PreferenciaVoz,
+  PreferenciasEditaveis,
+  ResultadoSegredo,
+} from '../shared/tipos';
+import { escreverJsonAtomico, lerJson } from './arquivos';
+import type { Cofre } from './cofre';
+import { MODELO_PADRAO } from './tutor/cliente';
+import { registrarSegredo } from './tutor/sanitizar';
+
+export const VOZES_KOKORO: ReadonlyArray<{ id: string; rotulo: string }> = [
+  { id: 'af_heart', rotulo: 'Heart (feminina, EUA)' },
+  { id: 'am_michael', rotulo: 'Michael (masculina, EUA)' },
+  { id: 'bf_emma', rotulo: 'Emma (feminina, Reino Unido)' },
+  { id: 'bm_george', rotulo: 'George (masculina, Reino Unido)' },
+];
+
+const VOZES_PREFERIDAS: PreferenciaVoz[] = ['auto', 'kokoro', 'fish', 'sistema'];
+
+export const VELOCIDADE_MIN = 0.7;
+export const VELOCIDADE_MAX = 1.3;
+
+interface PreferenciasArquivo extends PreferenciasEditaveis {
+  versao: 1;
+}
+
+const PADRAO: PreferenciasArquivo = {
+  versao: 1,
+  modelo: '',
+  voz: 'auto',
+  velocidade: 1,
+  vozKokoro: 'af_heart',
+  fundoSolido: false,
+};
+
+type SegredosArquivo = Partial<Record<CampoSegredo, string>>; // valores em base64 do texto cifrado
+
+export interface OpcoesConfig {
+  /** Pasta de dados do app (app.getPath('userData')). */
+  dir: string;
+  cofre: Cofre;
+  env?: NodeJS.ProcessEnv;
+  plataforma?: NodeJS.Platform;
+}
+
+function limitar(n: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, n));
+}
+
+function normalizarPreferencias(bruto: unknown): PreferenciasArquivo {
+  const o = (typeof bruto === 'object' && bruto !== null ? bruto : {}) as Record<string, unknown>;
+  const modelo = typeof o.modelo === 'string' && /^[\w.:-]{1,100}$/.test(o.modelo.trim()) ? o.modelo.trim() : '';
+  const voz = VOZES_PREFERIDAS.includes(o.voz as PreferenciaVoz) ? (o.voz as PreferenciaVoz) : PADRAO.voz;
+  const velocidade =
+    typeof o.velocidade === 'number' && Number.isFinite(o.velocidade)
+      ? Math.round(limitar(o.velocidade, VELOCIDADE_MIN, VELOCIDADE_MAX) * 100) / 100
+      : PADRAO.velocidade;
+  const vozKokoro = VOZES_KOKORO.some((v) => v.id === o.vozKokoro) ? (o.vozKokoro as string) : PADRAO.vozKokoro;
+  return { versao: 1, modelo, voz, velocidade, vozKokoro, fundoSolido: o.fundoSolido === true };
+}
+
+function vazio(s: string | undefined): string | null {
+  const t = s?.trim();
+  return t ? t : null;
+}
+
+export class ConfigMain {
+  private readonly arquivoPrefs: string;
+  private readonly arquivoSegredos: string;
+  private readonly env: NodeJS.ProcessEnv;
+  private readonly cofre: Cofre;
+  private readonly plataforma: NodeJS.Platform;
+  private prefs: PreferenciasArquivo;
+  private segredos: SegredosArquivo;
+  private motor: MotorVoz | null = null;
+
+  constructor(op: OpcoesConfig) {
+    this.arquivoPrefs = join(op.dir, 'preferencias.json');
+    this.arquivoSegredos = join(op.dir, 'segredos.json');
+    this.env = op.env ?? process.env;
+    this.cofre = op.cofre;
+    this.plataforma = op.plataforma ?? process.platform;
+    this.prefs = normalizarPreferencias(lerJson(this.arquivoPrefs));
+    this.segredos = this.lerSegredos();
+    // Qualquer segredo conhecido é mascarado nos logs.
+    registrarSegredo(this.obterChaveClaude());
+    registrarSegredo(this.obterFishChave());
+    registrarSegredo(this.obterFishVoiceId());
+  }
+
+  private lerSegredos(): SegredosArquivo {
+    const bruto = lerJson(this.arquivoSegredos);
+    if (typeof bruto !== 'object' || bruto === null) return {};
+    const saida: SegredosArquivo = {};
+    for (const campo of ['claude', 'fishChave', 'fishVoiceId'] as const) {
+      const v = (bruto as Record<string, unknown>)[campo];
+      if (typeof v === 'string' && v) saida[campo] = v;
+    }
+    return saida;
+  }
+
+  private decifrarCampo(campo: CampoSegredo): string | null {
+    const guardado = this.segredos[campo];
+    if (!guardado || !this.cofre.disponivel()) return null;
+    try {
+      return vazio(this.cofre.decifrar(Buffer.from(guardado, 'base64')));
+    } catch {
+      return null;
+    }
+  }
+
+  // ---- leitura de segredos (só o main usa; nunca vão para o renderer) ----
+
+  obterChaveClaude(): string | null {
+    return vazio(this.env.ANTHROPIC_API_KEY) ?? this.decifrarCampo('claude');
+  }
+
+  origemChaveClaude(): OrigemChave {
+    if (vazio(this.env.ANTHROPIC_API_KEY)) return 'ambiente';
+    return this.decifrarCampo('claude') ? 'preferencias' : null;
+  }
+
+  obterFishChave(): string | null {
+    return vazio(this.env.FISH_API_KEY) ?? this.decifrarCampo('fishChave');
+  }
+
+  obterFishVoiceId(): string | null {
+    return vazio(this.env.FISH_VOICE_ID) ?? this.decifrarCampo('fishVoiceId');
+  }
+
+  // ---- preferências ----
+
+  modeloEfetivo(): string {
+    return vazio(this.env.AI_MODEL) ?? (this.prefs.modelo || MODELO_PADRAO);
+  }
+
+  get voz(): PreferenciaVoz {
+    return this.prefs.voz;
+  }
+  get velocidade(): number {
+    return this.prefs.velocidade;
+  }
+  get vozKokoro(): string {
+    return this.prefs.vozKokoro;
+  }
+  get fundoSolido(): boolean {
+    return this.prefs.fundoSolido;
+  }
+  get criptoDisponivel(): boolean {
+    return this.cofre.disponivel();
+  }
+
+  registrarMotor(m: MotorVoz): void {
+    this.motor = m;
+  }
+
+  salvarPreferencias(parcial: Partial<PreferenciasEditaveis>): void {
+    this.prefs = normalizarPreferencias({ ...this.prefs, ...parcial });
+    escreverJsonAtomico(this.arquivoPrefs, this.prefs);
+  }
+
+  // ---- segredos guardados ----
+
+  salvarSegredo(campo: CampoSegredo, valorBruto: string): ResultadoSegredo {
+    const valor = valorBruto.trim();
+    if (!valor) return { ok: false, mensagem: 'O campo está vazio.' };
+    if (valor.length > 400) return { ok: false, mensagem: 'O valor é grande demais para ser uma chave.' };
+    if (!this.cofre.disponivel()) {
+      return {
+        ok: false,
+        mensagem:
+          'Este sistema não tem um cofre de senhas disponível, então não vou gravar a chave em texto puro. ' +
+          'Defina a variável de ambiente ANTHROPIC_API_KEY (ou FISH_API_KEY e FISH_VOICE_ID) antes de abrir o app.',
+      };
+    }
+    try {
+      this.segredos[campo] = this.cofre.cifrar(valor).toString('base64');
+      escreverJsonAtomico(this.arquivoSegredos, this.segredos);
+    } catch {
+      return { ok: false, mensagem: 'Não consegui guardar a chave com segurança. Tente de novo.' };
+    }
+    registrarSegredo(valor);
+    return { ok: true };
+  }
+
+  removerSegredo(campo: CampoSegredo): void {
+    delete this.segredos[campo];
+    escreverJsonAtomico(this.arquivoSegredos, this.segredos);
+  }
+
+  /** Visão para a tela: só estados, nunca valores. */
+  publica(): ConfigPublica {
+    return {
+      modelo: vazio(this.env.AI_MODEL) ?? this.prefs.modelo,
+      modeloPadrao: MODELO_PADRAO,
+      modeloPorAmbiente: vazio(this.env.AI_MODEL) !== null,
+      voz: this.prefs.voz,
+      velocidade: this.prefs.velocidade,
+      vozKokoro: this.prefs.vozKokoro,
+      fundoSolido: this.prefs.fundoSolido,
+      chaveClaude: this.obterChaveClaude() ? 'configurada' : 'nao-configurada',
+      chaveClaudeOrigem: this.origemChaveClaude(),
+      fishChave: this.obterFishChave() ? 'configurada' : 'nao-configurada',
+      fishVoiceId: this.obterFishVoiceId() ? 'configurado' : 'nao-configurado',
+      criptoDisponivel: this.cofre.disponivel(),
+      ultimoMotorVoz: this.motor,
+      plataforma: this.plataforma,
+    };
+  }
+}

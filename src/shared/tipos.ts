@@ -1,5 +1,8 @@
 // Tipos compartilhados entre main, preload e renderer (só tipos e constantes puras).
 
+/** Mesmos valores de `process.platform`, sem depender dos tipos do Node (o renderer não os tem). */
+export type Plataforma = 'darwin' | 'win32' | 'linux' | (string & {});
+
 export type IdiomaEntrada = 'en' | 'pt';
 
 export interface Trecho {
@@ -46,7 +49,7 @@ export type ResultadoTutor = { ok: true; resposta: RespostaTutor } | { ok: false
 export type PreferenciaVoz = 'auto' | 'kokoro' | 'fish' | 'sistema';
 
 /** Quem de fato falou. 'sistema' é o speechSynthesis do renderer; os outros três são comandos nativos. */
-export type MotorVoz = 'kokoro' | 'fish' | 'sistema' | 'say' | 'spd-say' | 'espeak-ng' | 'falsa';
+export type MotorVoz = 'kokoro' | 'fish' | 'sistema' | 'say' | 'spd-say' | 'espeak-ng' | 'powershell' | 'falsa';
 
 export type MaterialJanela = 'vibrancy' | 'acrylic' | 'reserva' | 'solido';
 
@@ -68,7 +71,7 @@ export interface ConfigPublica {
   /** false = sem keyring (ex.: Linux sem libsecret): não dá para guardar chaves no app. */
   criptoDisponivel: boolean;
   ultimoMotorVoz: MotorVoz | null;
-  plataforma: NodeJS.Platform;
+  plataforma: Plataforma;
 }
 
 export type CampoSegredo = 'claude' | 'fishChave' | 'fishVoiceId';
@@ -104,7 +107,7 @@ export interface ResultadoSalvar {
 export type PayloadVoz =
   | { tipo: 'audio'; motor: 'kokoro' | 'fish' | 'falsa'; mime: string; dados: Uint8Array; velocidadeReproducao: number }
   | { tipo: 'sistema'; velocidade: number }
-  | { tipo: 'nativo'; motor: 'say' | 'spd-say' | 'espeak-ng' }
+  | { tipo: 'nativo'; motor: 'say' | 'spd-say' | 'espeak-ng' | 'powershell' }
   | { tipo: 'erro'; mensagem: string };
 
 export interface StatusVoz {
@@ -116,7 +119,7 @@ export interface StatusVoz {
 export interface EstadoApp {
   modoBolinha: boolean;
   sempreNoTopo: boolean;
-  plataforma: NodeJS.Platform;
+  plataforma: Plataforma;
   material: MaterialJanela;
 }
 
