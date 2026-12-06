@@ -9,7 +9,7 @@ const LIMITE_ARRASTO_PX = 4;
 
 const botao = h(
   'button',
-  { class: 'orbe', type: 'button', 'aria-label': 'Abrir o chat de inglês', title: 'Abrir o chat (arraste para mover)' },
+  { class: 'orbe', type: 'button', 'aria-label': 'Abrir o chat de inglês', title: 'Clique para abrir o chat' },
   icone('spk', 'orbe-ic'),
   h('span', { class: 'orbe-ponto' }),
 );

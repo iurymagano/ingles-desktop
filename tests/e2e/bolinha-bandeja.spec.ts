@@ -50,7 +50,9 @@ test('modo bolinha pelo cabeçalho: esconde o chat, mostra a bolinha no canto e 
   expect(ligado.orbe?.x).toBe(ligado.area.x + ligado.area.width - 56 - 16);
   expect(ligado.orbe?.y).toBe(ligado.area.y + ligado.area.height - 56 - 16);
 
-  await orbe.getByRole('button', { name: 'Abrir o chat de inglês' }).click();
+  const botaoOrbe = orbe.getByRole('button', { name: 'Abrir o chat de inglês' });
+  await expect(botaoOrbe).toHaveAttribute('title', 'Clique para abrir o chat');
+  await botaoOrbe.click();
   await expect(interruptor).toHaveAttribute('aria-checked', 'false');
   const desligado = await estadoDasJanelas(s);
   expect(desligado.chatVisivel).toBe(true);
