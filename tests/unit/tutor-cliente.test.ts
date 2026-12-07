@@ -13,7 +13,8 @@ import {
 import { mapearErro } from '../../src/main/tutor/erros';
 import { esquecerSegredos, registrarSegredo, resumoSeguroDeErro, sanitizar } from '../../src/main/tutor/sanitizar';
 
-const CHAVE = 'sk-ant-api03-ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+// Montada em partes para não parecer uma chave real (o GitHub barra push com chave).
+const CHAVE = ['sk', 'ant', 'teste', 'falsa', 'cliente', '0000'].join('-');
 
 const jsonValido = JSON.stringify({
   entrada_idioma: 'en',

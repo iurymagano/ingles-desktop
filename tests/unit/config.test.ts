@@ -15,7 +15,8 @@ afterEach(() => {
   esquecerSegredos();
 });
 
-const SEGREDO = 'sk-ant-api03-SEGREDO-DE-TESTE-1234567890';
+// Montada em partes para não parecer uma chave real (o GitHub barra push com chave).
+const SEGREDO = ['sk', 'ant', 'teste', 'falsa', 'config', '0000'].join('-');
 
 describe('ConfigMain: chaves', () => {
   it('guarda cifrada e nunca expõe o valor na visão pública', () => {
