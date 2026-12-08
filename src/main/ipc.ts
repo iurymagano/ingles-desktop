@@ -21,6 +21,7 @@ const PreferenciasSchema = z
     velocidade: z.number().finite(),
     vozKokoro: z.string().max(40),
     fundoSolido: z.boolean(),
+    pausaTodas: z.number().finite(),
   })
   .partial()
   .strict();

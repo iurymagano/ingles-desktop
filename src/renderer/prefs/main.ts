@@ -1,6 +1,15 @@
 import '../comum/base.css';
 import './prefs.css';
-import { VELOCIDADE_MAX, VELOCIDADE_MIN, VOZES_KOKORO } from '../../shared/vozes';
+import {
+  PAUSA_TODAS_MAX,
+  PAUSA_TODAS_MIN,
+  VELOCIDADE_MAX,
+  VELOCIDADE_MIN,
+  VELOCIDADE_PADRAO,
+  VOZES_KOKORO,
+  textoPausa,
+  textoVelocidade,
+} from '../../shared/vozes';
 import { rotuloMotor } from '../../shared/rotulos';
 import type { CampoSegredo, ConfigPublica, OrigemChave, PreferenciaVoz } from '../../shared/tipos';
 import { api } from '../comum/api';
@@ -198,14 +207,28 @@ function montar(raiz: HTMLElement): void {
     min: VELOCIDADE_MIN,
     max: VELOCIDADE_MAX,
     step: 0.05,
-    value: 1,
+    value: VELOCIDADE_PADRAO,
   });
-  const velocidadeValor = h('output', { class: 'valor', for: 'velocidade' }, '1,00x');
-  const textoVelocidade = (v: number) => `${v.toFixed(2).replace('.', ',')}x`;
+  const velocidadeValor = h('output', { class: 'valor', for: 'velocidade' }, textoVelocidade(VELOCIDADE_PADRAO));
   velocidade.addEventListener('input', () => {
     velocidadeValor.textContent = textoVelocidade(Number(velocidade.value));
   });
   velocidade.addEventListener('change', () => void api.config.salvar({ velocidade: Number(velocidade.value) }));
+
+  const pausa = h('input', {
+    id: 'pausa-todas',
+    class: 'faixa',
+    type: 'range',
+    min: PAUSA_TODAS_MIN,
+    max: PAUSA_TODAS_MAX,
+    step: 0.25,
+    value: 0.25,
+  });
+  const pausaValor = h('output', { class: 'valor', for: 'pausa-todas' }, textoPausa(0.25));
+  pausa.addEventListener('input', () => {
+    pausaValor.textContent = textoPausa(Number(pausa.value));
+  });
+  pausa.addEventListener('change', () => void api.config.salvar({ pausaTodas: Number(pausa.value) }));
 
   const ultimoMotor = h('p', { class: 'dica' });
   atualizadores.push((c) => {
@@ -213,6 +236,8 @@ function montar(raiz: HTMLElement): void {
     vozKokoro.value = c.vozKokoro;
     if (document.activeElement !== velocidade) velocidade.value = String(c.velocidade);
     velocidadeValor.textContent = textoVelocidade(c.velocidade);
+    if (document.activeElement !== pausa) pausa.value = String(c.pausaTodas);
+    pausaValor.textContent = textoPausa(c.pausaTodas);
     const nome = rotuloMotor(c.ultimoMotorVoz);
     ultimoMotor.textContent = nome ? `Última voz usada: ${nome}.` : 'Nenhuma fala ainda nesta sessão.';
   });
@@ -226,6 +251,14 @@ function montar(raiz: HTMLElement): void {
       { class: 'campo' },
       h('div', { class: 'cab-campo' }, h('label', { class: 'rotulo', for: 'velocidade' }, 'Velocidade'), velocidadeValor),
       velocidade,
+      h('p', { class: 'dica' }, 'Também fica no botão pequeno do chat e de Palavras. O Kokoro já gera o áudio nessa velocidade.'),
+    ),
+    h(
+      'div',
+      { class: 'campo' },
+      h('div', { class: 'cab-campo' }, h('label', { class: 'rotulo', for: 'pausa-todas' }, 'Pausa no "Ouvir todas"'), pausaValor),
+      pausa,
+      h('p', { class: 'dica' }, 'Tempo de silêncio entre uma palavra e a próxima.'),
     ),
     ultimoMotor,
   );

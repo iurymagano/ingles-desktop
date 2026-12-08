@@ -97,12 +97,12 @@ describe('ConfigMain: preferências', () => {
   it('valida e limita os valores salvos', () => {
     const c = new ConfigMain({ dir, cofre: cofreDeTeste(), env: {} });
     c.salvarPreferencias({ velocidade: 9, voz: 'inventada' as never, vozKokoro: 'nao_existe', modelo: 'modelo com espaço!' });
-    expect(c.velocidade).toBe(1.3);
+    expect(c.velocidade).toBe(1.25);
     expect(c.voz).toBe('auto');
     expect(c.vozKokoro).toBe('af_heart');
     expect(c.modeloEfetivo()).toBe('claude-sonnet-5-5');
     c.salvarPreferencias({ velocidade: 0.1 });
-    expect(c.velocidade).toBe(0.7);
+    expect(c.velocidade).toBe(0.5);
   });
 
   it('persiste e relê as preferências', () => {

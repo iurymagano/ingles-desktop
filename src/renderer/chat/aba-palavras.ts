@@ -5,11 +5,11 @@ import { api } from '../comum/api';
 import { player } from '../comum/audio';
 import { avisar } from '../comum/aviso';
 import { botaoAudio } from '../comum/botao-audio';
+import { configStore } from '../comum/config-store';
+import { botaoVelocidade } from '../comum/controle-velocidade';
 import { h } from '../comum/dom';
 import { icone, trocarIcone } from '../comum/icones';
 import { palavras } from './palavras-store';
-
-const PAUSA_ENTRE_PALAVRAS_MS = 250;
 
 export interface AbaPalavras {
   el: HTMLElement;
@@ -35,7 +35,7 @@ export function criarAbaPalavras(): AbaPalavras {
   const iconeTodas = icone('play', 'cheio');
   const rotuloTodas = h('span', null, 'Ouvir todas');
   const todas = h('button', { class: 'all', type: 'button', onclick: () => void alternarTodas() }, iconeTodas, rotuloTodas);
-  const barra = h('div', { class: 'bar' }, contador, todas);
+  const barra = h('div', { class: 'bar' }, contador, h('div', { class: 'grp' }, botaoVelocidade({ comPausa: true }), todas));
   const lista = h('div', { class: 'list', role: 'list', 'aria-label': 'Palavras salvas' });
   const nada = h('div', { class: 'empty2', hidden: true });
   const el = h('section', { class: 'aba', id: 'aba-palavras', role: 'tabpanel', 'aria-label': 'Palavras', hidden: true }, buscaBox, barra, lista, nada);
@@ -162,7 +162,7 @@ export function criarAbaPalavras(): AbaPalavras {
       }
       // Cancelado por outro áudio (ou pelo botão Parar): a fila para.
       if (r.resultado !== 'ok' || !lendoTodas) break;
-      await new Promise((ok) => setTimeout(ok, PAUSA_ENTRE_PALAVRAS_MS));
+      await new Promise((ok) => setTimeout(ok, (configStore.dados?.pausaTodas ?? 0.25) * 1000));
     }
     lendoTodas = false;
     mostrarBotaoTodas(false);

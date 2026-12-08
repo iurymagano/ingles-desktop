@@ -4,6 +4,7 @@ import type { ErroTutor, RespostaTutor } from '../../shared/tipos';
 import { api } from '../comum/api';
 import { avisar } from '../comum/aviso';
 import { botaoAudio } from '../comum/botao-audio';
+import { linhaVelocidade } from '../comum/controle-velocidade';
 import { h } from '../comum/dom';
 import { icone } from '../comum/icones';
 import { palavras } from './palavras-store';
@@ -54,7 +55,7 @@ export function criarAbaChat(): AbaChat {
     icone('send'),
   );
   const form = h('form', { class: 'box', autocomplete: 'off' }, caixa, enviarBtn);
-  const el = h('section', { class: 'aba', id: 'aba-chat', role: 'tabpanel', 'aria-label': 'Chat' }, vazio, feed, form);
+  const el = h('section', { class: 'aba', id: 'aba-chat', role: 'tabpanel', 'aria-label': 'Chat' }, vazio, feed, linhaVelocidade(), form);
   feed.hidden = true;
 
   function atualizarEnvio(): void {

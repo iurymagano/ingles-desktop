@@ -64,6 +64,8 @@ export interface ConfigPublica {
   velocidade: number;
   vozKokoro: string;
   fundoSolido: boolean;
+  /** Pausa (em segundos) entre os itens do "Ouvir todas". */
+  pausaTodas: number;
   chaveClaude: 'configurada' | 'nao-configurada';
   chaveClaudeOrigem: OrigemChave;
   fishChave: 'configurada' | 'nao-configurada';
@@ -84,6 +86,7 @@ export interface PreferenciasEditaveis {
   velocidade: number;
   vozKokoro: string;
   fundoSolido: boolean;
+  pausaTodas: number;
 }
 
 export interface ItemPalavra {

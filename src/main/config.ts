@@ -8,7 +8,15 @@ import type {
   PreferenciasEditaveis,
   ResultadoSegredo,
 } from '../shared/tipos';
-import { VELOCIDADE_MAX, VELOCIDADE_MIN, VOZES_KOKORO } from '../shared/vozes';
+import {
+  PAUSA_TODAS_MAX,
+  PAUSA_TODAS_MIN,
+  PAUSA_TODAS_PADRAO,
+  VELOCIDADE_MAX,
+  VELOCIDADE_MIN,
+  VELOCIDADE_PADRAO,
+  VOZES_KOKORO,
+} from '../shared/vozes';
 import { escreverJsonAtomico, lerJson } from './arquivos';
 import type { Cofre } from './cofre';
 import { MODELO_PADRAO } from './tutor/cliente';
@@ -24,9 +32,10 @@ const PADRAO: PreferenciasArquivo = {
   versao: 1,
   modelo: '',
   voz: 'auto',
-  velocidade: 1,
+  velocidade: VELOCIDADE_PADRAO,
   vozKokoro: 'af_heart',
   fundoSolido: false,
+  pausaTodas: PAUSA_TODAS_PADRAO,
 };
 
 type SegredosArquivo = Partial<Record<CampoSegredo, string>>; // valores em base64 do texto cifrado
@@ -52,7 +61,11 @@ function normalizarPreferencias(bruto: unknown): PreferenciasArquivo {
       ? Math.round(limitar(o.velocidade, VELOCIDADE_MIN, VELOCIDADE_MAX) * 100) / 100
       : PADRAO.velocidade;
   const vozKokoro = VOZES_KOKORO.some((v) => v.id === o.vozKokoro) ? (o.vozKokoro as string) : PADRAO.vozKokoro;
-  return { versao: 1, modelo, voz, velocidade, vozKokoro, fundoSolido: o.fundoSolido === true };
+  const pausaTodas =
+    typeof o.pausaTodas === 'number' && Number.isFinite(o.pausaTodas)
+      ? Math.round(limitar(o.pausaTodas, PAUSA_TODAS_MIN, PAUSA_TODAS_MAX) * 100) / 100
+      : PADRAO.pausaTodas;
+  return { versao: 1, modelo, voz, velocidade, vozKokoro, fundoSolido: o.fundoSolido === true, pausaTodas };
 }
 
 function vazio(s: string | undefined): string | null {
@@ -149,6 +162,9 @@ export class ConfigMain {
   get fundoSolido(): boolean {
     return this.prefs.fundoSolido;
   }
+  get pausaTodas(): number {
+    return this.prefs.pausaTodas;
+  }
   get criptoDisponivel(): boolean {
     return this.cofre.disponivel();
   }
@@ -201,6 +217,7 @@ export class ConfigMain {
       velocidade: this.prefs.velocidade,
       vozKokoro: this.prefs.vozKokoro,
       fundoSolido: this.prefs.fundoSolido,
+      pausaTodas: this.prefs.pausaTodas,
       chaveClaude: this.obterChaveClaude() ? 'configurada' : 'nao-configurada',
       chaveClaudeOrigem: this.origemChaveClaude(),
       fishChave: this.obterFishChave() ? 'configurada' : 'nao-configurada',

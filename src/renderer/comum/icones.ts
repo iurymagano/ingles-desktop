@@ -8,6 +8,9 @@ const CAMINHOS = {
   srch: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',
   play: '<path d="M7 5l12 7-12 7z"/>',
   stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="2"/>',
+  spd: '<path d="M4 17a8 8 0 0 1 16 0"/><path d="M12 17l3.6-4.6"/>',
+  rep: '<path d="M17 3l3.5 3.5L17 10"/><path d="M3.5 11.5V10A3.5 3.5 0 0 1 7 6.5h13.5"/><path d="M7 21l-3.5-3.5L7 14"/><path d="M20.5 12.5V14a3.5 3.5 0 0 1-3.5 3.5H3.5"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
   alerta: '<path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2v.1"/>',
 } as const;
 
