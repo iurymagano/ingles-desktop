@@ -110,6 +110,7 @@ test.describe('nas Preferências', () => {
     await expect(campo).toHaveValue(ROTULO_PADRAO);
     await expect(prefs.locator('#atalho-msg')).toContainText(`Ativo: ${ROTULO_PADRAO}`);
     await expect(prefs.getByRole('button', { name: 'Restaurar padrão' })).toBeHidden();
+    await campo.scrollIntoViewIfNeeded();
     await print(prefs, 'atalho-prefs');
 
     await campo.fill('ctrl + shift + k');
@@ -211,6 +212,7 @@ test('combinação já ocupada por outro app ao abrir: as Preferências avisam, 
   const msg = prefs.locator('#atalho-msg');
   await expect(msg).toContainText(`Outro app já usa ${ROTULO_PADRAO}`);
   await expect(msg).toHaveClass(/erro/);
+  await prefs.locator('#atalho').scrollIntoViewIfNeeded();
   await print(prefs, 'atalho-prefs-em-uso');
 
   // Escolher outra combinação livre resolve na hora.
