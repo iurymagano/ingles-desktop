@@ -2,6 +2,7 @@
 const CAMINHOS = {
   spk: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  min: '<path d="M6 12h12"/>',
   send: '<path d="M12 19V5M5 12l7-7 7 7"/>',
   chk: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   bm: '<path d="M7 4h10v16l-5-3.5L7 20z"/>',

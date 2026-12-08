@@ -66,7 +66,7 @@ o app só mostra "configurada" ou "não configurada".
 | Quebrar a linha | `Shift + Enter` |
 | Fechar o chat | `Esc` ou o botão de fechar (o app continua na bandeja) |
 | Preferências | `Cmd/Ctrl + ,` ou menu da bandeja |
-| Modo bolinha | Interruptor "Bolinha" no cabeçalho ou item do menu da bandeja |
+| Modo bolinha | Botão "–" (minimizar) no cabeçalho ou item do menu da bandeja |
 | Sempre no topo | Item do menu da bandeja (ligado por padrão) |
 
 O menu da bandeja tem: **Abrir chat**, **Modo bolinha**, **Sempre no topo**, **Preferências...** e **Sair**.

@@ -44,18 +44,6 @@
   background: var(--accent);
   color: var(--accent-ink);
 }
-.tog {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--ink-2);
-  padding: 4px 4px 4px 6px;
-  border-radius: 8px;
-}
-.tog:hover {
-  color: var(--ink);
-}
 .x {
   width: 28px;
   height: 28px;

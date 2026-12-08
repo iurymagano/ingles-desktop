@@ -34,13 +34,21 @@ test('o chat abre visível e sempre no topo; a bolinha não existe ainda', async
   expect(e.modoBolinha).toBe(false);
 });
 
-test('modo bolinha pelo cabeçalho: esconde o chat, mostra a bolinha no canto e volta ao clicar nela', async () => {
-  const interruptor = s.chat.getByRole('switch', { name: 'Modo bolinha' });
-  await expect(interruptor).toHaveAttribute('aria-checked', 'false');
-  await interruptor.click();
+test('o cabeçalho não tem mais o interruptor "Bolinha"; o botão minimizar fica à esquerda do fechar', async () => {
+  await expect(s.chat.getByRole('switch', { name: 'Modo bolinha' })).toHaveCount(0);
+  const minimizar = s.chat.getByRole('button', { name: 'Minimizar para a bolinha' });
+  await expect(minimizar).toHaveAttribute('title', 'Minimizar para a bolinha');
+  const mi = await minimizar.boundingBox();
+  const fe = await s.chat.getByRole('button', { name: 'Fechar' }).boundingBox();
+  expect(mi?.width).toBe(fe?.width);
+  expect(mi?.height).toBe(fe?.height);
+  expect((mi?.x ?? 0) + (mi?.width ?? 0)).toBeLessThanOrEqual(fe?.x ?? 0);
+});
+
+test('minimizar pelo cabeçalho: esconde o chat, mostra a bolinha no canto e volta ao clicar nela', async () => {
+  await s.chat.getByRole('button', { name: 'Minimizar para a bolinha' }).click();
 
   const orbe = await paginaDe(s.app, '/orbe/');
-  await expect(interruptor).toHaveAttribute('aria-checked', 'true');
   const ligado = await estadoDasJanelas(s);
   expect(ligado.chatVisivel).toBe(false);
   expect(ligado.orbeVisivel).toBe(true);
@@ -53,7 +61,7 @@ test('modo bolinha pelo cabeçalho: esconde o chat, mostra a bolinha no canto e 
   const botaoOrbe = orbe.getByRole('button', { name: 'Abrir o chat de inglês' });
   await expect(botaoOrbe).toHaveAttribute('title', 'Clique para abrir o chat');
   await botaoOrbe.click();
-  await expect(interruptor).toHaveAttribute('aria-checked', 'false');
+  await expect.poll(async () => (await estadoDasJanelas(s)).chatVisivel).toBe(true);
   const desligado = await estadoDasJanelas(s);
   expect(desligado.chatVisivel).toBe(true);
   expect(desligado.chatNoTopo).toBe(true);
@@ -71,7 +79,7 @@ test('o ícone da bandeja foi carregado (no mac, como imagem "template")', async
   if (process.platform === 'darwin') expect(st.modelo).toBe(true);
 });
 
-test('o menu da bandeja tem os itens combinados e o modo bolinha fica sincronizado com a tela', async () => {
+test('o menu da bandeja tem os itens combinados e o modo bolinha do menu liga e desliga a bolinha', async () => {
   const itens = await s.app.evaluate(() => (globalThis as unknown as { __ingles: Ganchos }).__ingles.bandeja.itensVisiveis());
   const rotulos = itens.filter((i) => i.type !== 'separator').map((i) => i.label);
   expect(rotulos).toEqual(['Abrir chat', 'Modo bolinha', 'Sempre no topo', 'Preferências...', 'Sair']);
@@ -80,10 +88,8 @@ test('o menu da bandeja tem os itens combinados e o modo bolinha fica sincroniza
 
   const clicar = (rotulo: string) =>
     s.app.evaluate((_e, r) => (globalThis as unknown as { __ingles: Ganchos }).__ingles.bandeja.clicarItem(r), rotulo);
-  const interruptor = s.chat.getByRole('switch', { name: 'Modo bolinha' });
 
   await clicar('Modo bolinha');
-  await expect(interruptor).toHaveAttribute('aria-checked', 'true');
   // A janela da bolinha nasce escondida e só aparece quando a página termina de carregar.
   await expect.poll(async () => (await estadoDasJanelas(s)).orbeVisivel).toBe(true);
   const itensLigados = await s.app.evaluate(() => (globalThis as unknown as { __ingles: Ganchos }).__ingles.bandeja.itensVisiveis());
@@ -91,7 +97,6 @@ test('o menu da bandeja tem os itens combinados e o modo bolinha fica sincroniza
 
   // "Abrir chat" com a bolinha ligada desliga a bolinha e mostra o chat.
   await clicar('Abrir chat');
-  await expect(interruptor).toHaveAttribute('aria-checked', 'false');
   await expect.poll(async () => (await estadoDasJanelas(s)).chatVisivel).toBe(true);
   expect((await estadoDasJanelas(s)).orbeVisivel).toBe(false);
 });
@@ -106,7 +111,7 @@ test('"Sempre no topo" do menu liga e desliga o nível da janela do chat', async
 });
 
 test('o modo bolinha e a posição da janela são lembrados ao abrir de novo', async () => {
-  await s.chat.getByRole('switch', { name: 'Modo bolinha' }).click();
+  await s.chat.getByRole('button', { name: 'Minimizar para a bolinha' }).click();
   await paginaDe(s.app, '/orbe/');
   await s.app.evaluate(() => {
     (globalThis as unknown as { __ingles: Ganchos }).__ingles.janelas.prepararSaida();
