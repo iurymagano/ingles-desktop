@@ -1,0 +1,359 @@
+/* Treino de pronúncia: botão do microfone e painel que sobe do rodapé (valores do designer: telas/tokens.md). */
+.mc {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  transition: background-color 0.12s ease, color 0.12s ease, transform 0.12s ease;
+}
+.mc:hover {
+  background: var(--surface-2);
+}
+.mc:active {
+  transform: scale(0.94);
+}
+.mc.on {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* Véu e painel: ficam dentro da janela, que corta nos cantos arredondados. */
+.ms-veu {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(0, 0, 0, 0.4);
+  animation: ms-veu 0.16s ease both;
+}
+.ms-sheet {
+  width: 100%;
+  max-height: 92%;
+  overflow-y: auto;
+  background: #1a1a1e;
+  border-radius: 20px 20px 0 0;
+  border-top: 1px solid var(--line);
+  padding: 18px 16px 18px;
+  animation: ms-sobe 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.ms-sheet:focus {
+  outline: none;
+}
+@keyframes ms-veu {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ms-sobe {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+.ms-corpo {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ms-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 26px;
+}
+.ms-rot {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.ms-x {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin-right: -4px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  color: var(--ink-2);
+}
+.ms-x:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
+.ms-frase {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.ms-msg {
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+
+/* Gravando */
+.ms-onda {
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+.ms-b {
+  flex: none;
+  width: 3px;
+  min-height: 4px;
+  border-radius: 2px;
+  background: var(--accent);
+  transition: height 0.09s linear;
+}
+.ms-rodape {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ms-rec {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 16px;
+}
+.ms-rec b {
+  font-weight: 650;
+}
+.ms-tempo {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.ms-ponto {
+  align-self: center;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--err);
+  animation: ms-rec 1.2s ease-in-out infinite;
+}
+@keyframes ms-rec {
+  50% {
+    opacity: 0.35;
+  }
+}
+.ms-parar {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--err);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 0 0 6px rgba(255, 107, 94, 0.22);
+  transition: transform 0.12s ease;
+}
+.ms-parar:hover {
+  transform: scale(1.04);
+}
+.ms-parar:active {
+  transform: scale(0.96);
+}
+.ms-quad {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: #fff;
+}
+
+/* Processando e modelo baixando */
+.ms-espera {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.ms-giro {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  border-top-color: var(--accent);
+  animation: ms-giro 0.8s linear infinite;
+}
+@keyframes ms-giro {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.ms-modelo-caixa {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ms-modelo {
+  font-size: 12.5px;
+  color: var(--ink-2);
+  text-align: center;
+}
+.ms-prog {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.ms-prog-i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+
+/* Resultado */
+.ms-nota {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.ms-nota b {
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+.ms-nota span {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.ms-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 6px;
+  align-items: flex-start;
+}
+.ms-p {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.ms-chip {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.ms-chip.certa {
+  background: rgba(91, 214, 138, 0.16);
+  color: var(--ok);
+}
+.ms-chip.errada {
+  background: rgba(255, 107, 94, 0.16);
+  color: var(--err);
+}
+.ms-ouvi {
+  font-size: 11.5px;
+  color: var(--err);
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ms-extras {
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.ms-dicas {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ms-dica {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.ms-dica b {
+  color: var(--accent);
+  font-weight: 650;
+}
+
+/* Avisos (microfone bloqueado, não ouvi nada...) */
+.ms-aviso {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ms-aviso svg.ic {
+  width: 22px;
+  height: 22px;
+  color: var(--err);
+}
+.ms-aviso b {
+  font-size: 17px;
+  font-weight: 650;
+}
+.ms-aviso p {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+/* Botões do painel */
+.ms-acoes {
+  display: flex;
+  gap: 10px;
+}
+.ms-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 12px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 650;
+  transition: background-color 0.12s ease, transform 0.12s ease;
+}
+.ms-btn:active {
+  transform: scale(0.98);
+}
+.ms-btn.ms-sec {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--ink);
+}
+.ms-btn.ms-sec:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+.ms-btn.ms-sec.tocando svg.ic {
+  color: var(--accent);
+}
+.ms-btn.ms-pri {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.ms-btn.ms-pri:hover {
+  background: #f7a255;
+}
+.ms-btn svg.ic {
+  width: 17px;
+  height: 17px;
+}

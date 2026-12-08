@@ -11,6 +11,17 @@ Tutor de inglês para brasileiros que mora na barra de menus (macOS) ou na bande
 Qualquer trecho ou exemplo pode ser salvo na aba **Palavras**, uma lista pessoal com busca,
 "Ouvir todas" e áudio por item.
 
+Para treinar a fala:
+
+- **Velocidade**: o botão `0,85x` ao lado do áudio muda o ritmo da voz (0,5x a 1,25x) e a pausa do
+  "Ouvir todas".
+- **Repetir**: o ícone de repetir toca a frase 3, 5 ou 10 vezes, com uma pausa depois de cada uma
+  para você repetir em voz alta.
+- **Microfone**: você fala a frase, o app transcreve no seu computador e mostra palavra por palavra o
+  que saiu certo, com dicas para brasileiros. Veja "Treino de pronúncia com o microfone".
+- **Atalho global**: copie um texto em qualquer app e aperte `Option + Command + E` (macOS) ou
+  `Ctrl + Alt + E` (Windows e Linux); o chat abre e explica o que você copiou.
+
 > Projeto pessoal. Ainda não tem repositório remoto e o app não é assinado.
 
 ## Como rodar
@@ -23,10 +34,10 @@ npm run dev        # abre o app em desenvolvimento (recarrega ao salvar)
 ```
 
 Sem chave de API o app abre e mostra um aviso amigável, com um botão para as Preferências.
-Para testar tudo **sem rede e sem chave**, use o tutor e a voz de teste:
+Para testar tudo **sem rede, sem chave e sem microfone**, use o tutor, a voz e a fala de teste:
 
 ```bash
-INGLES_TUTOR=falso INGLES_VOZ=falsa npm run dev
+INGLES_TUTOR=falso INGLES_VOZ=falsa INGLES_FALA=falsa npm run dev
 ```
 
 ### Variáveis (todas opcionais)
@@ -38,6 +49,10 @@ INGLES_TUTOR=falso INGLES_VOZ=falsa npm run dev
 | `FISH_API_KEY` e `FISH_VOICE_ID` | Voz da Fish Audio (só entra se os dois existirem). |
 | `INGLES_TUTOR=falso` | Respostas fixas, sem chamar o Claude. |
 | `INGLES_VOZ=falsa` | Áudio de teste, sem Kokoro, Fish nem voz do sistema. |
+| `INGLES_FALA=falsa` | Reconhecimento de fala de teste, sem Whisper nem modelo, e um microfone de mentira (um bipe) no lugar do real. |
+| `INGLES_FALA_TEXTO` | Com `INGLES_FALA=falsa`, o texto que o reconhecedor falso "ouve" (padrão: uma frase fixa). |
+| `INGLES_MODELOS` | Pasta do modelo do Kokoro (em vez da pasta de dados do app). |
+| `INGLES_MODELOS_FALA` | Pasta do modelo do Whisper (em vez da pasta de dados do app). |
 
 Em desenvolvimento, as variáveis podem ficar num arquivo `.env` na raiz (copie o `.env.example`).
 Esse arquivo é ignorado pelo git e **nunca** é lido pelo app empacotado.
@@ -61,7 +76,11 @@ o app só mostra "configurada" ou "não configurada".
 
 | O quê | Como |
 | --- | --- |
-| Abrir ou fechar o chat | Atalho `Option + Espaço` (macOS) ou `Ctrl + Alt + Espaço` (Windows e Linux); no Windows, também o clique no ícone da bandeja; nos outros, o item "Abrir chat" do menu |
+| Abrir o chat | Item "Abrir chat" do menu da bandeja; no Windows, também o clique no ícone |
+| Explicar o texto copiado | Copie o texto e use o atalho global: `Option + Command + E` (macOS) ou `Ctrl + Alt + E` (Windows e Linux). Sem nada copiado, o atalho só abre o chat. Dá para trocar a combinação nas Preferências |
+| Velocidade da voz | Botão `0,85x` ao lado do áudio (vale para o chat e para a aba Palavras) |
+| Repetir a frase | Ícone de repetir ao lado do áudio: toca 3, 5 ou 10 vezes, com pausa para você repetir |
+| Treinar a pronúncia | Botão do microfone ao lado do áudio: fale a frase e veja a comparação |
 | Enviar a frase | `Enter` |
 | Quebrar a linha | `Shift + Enter` |
 | Fechar o chat | `Esc` ou o botão de fechar (o app continua na bandeja) |
@@ -111,6 +130,23 @@ A pronúncia é gerada no processo principal e a janela só toca o áudio. Em "A
 Nas Preferências dá para escolher uma voz fixa, o tom do Kokoro e a velocidade. Um rótulo discreto
 no rodapé mostra qual voz tocou por último.
 
+## Treino de pronúncia com o microfone
+
+O botão do microfone grava o que você diz (até 10 segundos), reconhece a fala **no seu computador**
+com o Whisper (`whisper-base.en`, quantizado, cerca de 80 MB) e compara com a frase palavra por
+palavra: verde para o que saiu certo, vermelho para o que soou diferente (com o que foi ouvido),
+a nota ("6 de 7") e dicas para brasileiros nos erros comuns (o "th", o "h" inicial, o "-ng" final,
+a vogal extra no fim de palavra etc.).
+
+- O áudio **não sai do computador** e não é gravado em disco: fica na memória até o reconhecimento.
+- O modelo é baixado uma vez, na primeira vez em que você usa o microfone (cerca de 5 s numa conexão
+  boa), para a pasta de dados do app. Enquanto baixa, o painel mostra o progresso.
+- O microfone só liga quando você clica no botão, nunca ao abrir o app.
+- O reconhecedor tem um limite: como o Whisper "corrige" o que ouve pelo contexto, uma palavra
+  pronunciada errada às vezes é entendida como a certa. A nota ajuda a treinar, mas não é um exame.
+
+Permissões e detalhes por sistema em [docs/plataformas.md](docs/plataformas.md).
+
 ## Scripts
 
 | Comando | O que faz |
@@ -133,13 +169,20 @@ npm run pack
 INGLES_EXECUTAVEL="release/mac-arm64/Ingles Desktop.app/Contents/MacOS/Ingles Desktop" npx playwright test
 ```
 
-Há um teste opcional que usa o Kokoro de verdade; ele só roda com `INGLES_MODELOS` apontando para uma
-pasta com o modelo já baixado.
+Há um teste opcional que usa o Kokoro e o Whisper de verdade: o Kokoro fala uma frase, o Whisper a
+reconhece e o resultado passa pela comparação. Ele baixa o modelo do Whisper (~80 MB) e só roda assim:
+
+```bash
+INGLES_TESTE_REAL=1 INGLES_MODELOS=<pasta com o Kokoro> npx vitest run tests/unit/whisper-real.test.ts
+```
+
+`INGLES_MODELOS_FALA` guarda o Whisper numa pasta fixa (o padrão é uma pasta temporária, para medir o
+download) e `INGLES_RELATORIO_REAL=<arquivo.json>` grava os tempos e a nota.
 
 ## Estrutura
 
 ```
-src/main       processo principal: janelas, bandeja, IPC, tutor (Claude), voz, palavras, cofre
+src/main       processo principal: janelas, bandeja, IPC, tutor (Claude), voz, fala (Whisper), atalho global, palavras, cofre
 src/preload    ponte mínima e tipada entre o main e as telas (contextIsolation ligado)
 src/renderer   telas: chat (com a aba Palavras), bolinha e preferências
 src/shared     tipos, canais de IPC e textos usados dos dois lados
@@ -148,8 +191,10 @@ docs           plataformas.md: o que cada sistema suporta e o que foi mesmo test
 ```
 
 Segurança das telas: `contextIsolation`, `sandbox`, sem `nodeIntegration`, CSP restrita
-(`default-src 'none'`, sem script nem estilo inline no app empacotado), permissões de câmera,
-microfone e notificações negadas e todas as mensagens de IPC validadas com zod.
+(`default-src 'none'`, sem script nem estilo inline no app empacotado), todas as mensagens de IPC
+validadas com zod e todas as permissões negadas, com uma única exceção: **gravar áudio**, só para a
+janela do chat e só quando você clica no microfone (câmera, notificações e o resto seguem negados).
+No macOS e no Windows o sistema também pede a sua autorização.
 
 ## Instalar
 

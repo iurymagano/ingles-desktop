@@ -37,6 +37,17 @@ const api: ApiIngles = {
     registrarMotor: (m) => ipcRenderer.send(CANAL.vozMotor, m),
     aoMudarStatus: (cb) => assinar(CANAL.vozStatus, cb),
   },
+  fala: {
+    reconhecer: (amostras) => ipcRenderer.invoke(CANAL.falaReconhecer, amostras),
+    preparar: () => ipcRenderer.invoke(CANAL.falaPreparar),
+    pedirMicrofone: () => ipcRenderer.invoke(CANAL.falaMicrofone),
+    aoMudarStatus: (cb) => assinar(CANAL.falaStatus, cb),
+  },
+  atalho: {
+    definir: (acelerador) => ipcRenderer.invoke(CANAL.atalhoDefinir, acelerador),
+    pegarPendente: () => ipcRenderer.invoke(CANAL.atalhoPendente),
+    aoExplicar: (cb) => assinar(CANAL.atalhoExplicar, cb),
+  },
   config: {
     obter: () => ipcRenderer.invoke(CANAL.configObter),
     salvar: (p) => ipcRenderer.invoke(CANAL.configSalvar, p),

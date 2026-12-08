@@ -22,6 +22,15 @@ export const CANAL = {
   vozMotor: 'voz:motor',
   vozStatus: 'voz:status',
 
+  falaReconhecer: 'fala:reconhecer',
+  falaPreparar: 'fala:preparar',
+  falaMicrofone: 'fala:microfone',
+  falaStatus: 'fala:status',
+
+  atalhoDefinir: 'atalho:definir',
+  atalhoPendente: 'atalho:pendente',
+  atalhoExplicar: 'atalho:explicar',
+
   configObter: 'config:obter',
   configSalvar: 'config:salvar',
   configSegredo: 'config:segredo',

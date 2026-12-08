@@ -48,5 +48,32 @@ export const VOZES_KOKORO: ReadonlyArray<{ id: string; rotulo: string }> = [
   { id: 'bm_george', rotulo: 'George (masculina, Reino Unido)' },
 ];
 
-export const VELOCIDADE_MIN = 0.7;
-export const VELOCIDADE_MAX = 1.3;
+export const VELOCIDADE_MIN = 0.5;
+export const VELOCIDADE_MAX = 1.25;
+/** Para quem nunca mexeu: um pouco mais devagar que o normal, bom para ouvir cada som. */
+export const VELOCIDADE_PADRAO = 0.85;
+
+export const PRESETS_VELOCIDADE: ReadonlyArray<{ rotulo: string; valor: number }> = [
+  { rotulo: 'Bem devagar', valor: 0.6 },
+  { rotulo: 'Devagar', valor: 0.75 },
+  { rotulo: 'Normal', valor: 0.9 },
+  { rotulo: 'Natural', valor: 1 },
+];
+
+/** Pausa entre os itens do "Ouvir todas", em segundos. */
+export const PAUSA_TODAS_MIN = 0;
+export const PAUSA_TODAS_MAX = 3;
+export const PAUSA_TODAS_PADRAO = 0.25;
+
+/** "0,85x": vírgula, uma casa (0,9x e 1,0x) ou duas quando precisa (0,85x). */
+export function textoVelocidade(v: number): string {
+  const centesimos = Math.round(v * 100);
+  const casas = centesimos % 10 === 0 ? 1 : 2;
+  return `${(centesimos / 100).toFixed(casas).replace('.', ',')}x`;
+}
+
+/** "0,5 s", "1 s", "2,5 s" (ou "sem pausa"). */
+export function textoPausa(segundos: number): string {
+  if (segundos <= 0) return 'sem pausa';
+  return `${String(Math.round(segundos * 100) / 100).replace('.', ',')} s`;
+}

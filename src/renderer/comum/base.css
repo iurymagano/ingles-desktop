@@ -268,5 +268,6 @@ html[data-material='solido'] .janela {
   font-size: 12.5px;
   line-height: 1.4;
   text-align: center;
-  z-index: 10;
+  /* Acima do painel do microfone (z-index 30), para o aviso aparecer também lá. */
+  z-index: 40;
 }

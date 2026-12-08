@@ -3,6 +3,8 @@
 /** Mesmos valores de `process.platform`, sem depender dos tipos do Node (o renderer não os tem). */
 export type Plataforma = 'darwin' | 'win32' | 'linux' | (string & {});
 
+import type { EstadoAtalho, ResultadoAtalho } from './atalho';
+
 export type IdiomaEntrada = 'en' | 'pt';
 
 export interface Trecho {
@@ -123,6 +125,12 @@ export interface ConfigPublica {
   fundoSolido: boolean;
   /** Todo trecho explicado entra sozinho em Palavras. */
   palavrasAuto: boolean;
+  /** Pausa (em segundos) entre os itens do "Ouvir todas". */
+  pausaTodas: number;
+  /** Atalho global (formato do Electron, ex.: "Alt+Command+E") e o padrão desta plataforma. */
+  atalho: string;
+  atalhoPadrao: string;
+  atalhoEstado: EstadoAtalho;
   chaveClaude: 'configurada' | 'nao-configurada';
   chaveClaudeOrigem: OrigemChave;
   fishChave: 'configurada' | 'nao-configurada';
@@ -144,6 +152,7 @@ export interface PreferenciasEditaveis {
   vozKokoro: string;
   fundoSolido: boolean;
   palavrasAuto: boolean;
+  pausaTodas: number;
 }
 
 /** Agenda da revisão espaçada de uma palavra. Datas são dias locais, "AAAA-MM-DD". */
@@ -191,6 +200,18 @@ export interface StatusVoz {
   pct?: number | undefined;
 }
 
+/** Estado do modelo de reconhecimento de fala (Whisper local), no mesmo molde do da voz. */
+export interface StatusFala {
+  estado: 'baixando' | 'carregando' | 'pronta' | 'indisponivel';
+  /** 0 a 100 enquanto baixa. */
+  pct?: number | undefined;
+}
+
+export type ResultadoFala = { ok: true; texto: string; ms: number } | { ok: false; mensagem: string };
+
+/** Permissão do microfone no sistema: 'liberado', 'negado' (o usuário recusou) ou 'indisponivel' (sem microfone/política). */
+export type PermissaoMicrofone = 'liberado' | 'negado' | 'indisponivel';
+
 export interface EstadoApp {
   modoBolinha: boolean;
   sempreNoTopo: boolean;
@@ -231,6 +252,23 @@ export interface ApiIngles {
     parar(): Promise<void>;
     registrarMotor(m: MotorVoz): void;
     aoMudarStatus(cb: (s: StatusVoz) => void): () => void;
+  };
+  fala: {
+    /** `amostras`: PCM float mono a 16 kHz, no máximo uns 12 s. O áudio fica no computador. */
+    reconhecer(amostras: Float32Array): Promise<ResultadoFala>;
+    /** Pede ao main para baixar/carregar o modelo agora e devolve o estado atual. */
+    preparar(): Promise<StatusFala>;
+    /** Pede permissão do microfone ao sistema (só ao clicar no botão do microfone). */
+    pedirMicrofone(): Promise<PermissaoMicrofone>;
+    aoMudarStatus(cb: (s: StatusFala) => void): () => void;
+  };
+  atalho: {
+    /** Troca o atalho global. Valida, tenta registrar e só então guarda; a mensagem vem pronta para a tela. */
+    definir(acelerador: string): Promise<ResultadoAtalho>;
+    /** Texto copiado que o atalho pediu para explicar e ainda não foi entregue (chat recém-aberto). */
+    pegarPendente(): Promise<string | null>;
+    /** O atalho foi usado com a janela já aberta: explique este texto. */
+    aoExplicar(cb: (texto: string) => void): () => void;
   };
   config: {
     obter(): Promise<ConfigPublica>;
