@@ -23,6 +23,8 @@ export class Bandeja {
     private readonly janelas: Janelas,
     private readonly pastaRecursos: string,
     private readonly sair: () => void,
+    /** Só nos testes ocultos: monta o menu e o ícone, mas não põe nada na barra de menus de quem está usando o computador. */
+    private readonly semIconeNaTela = false,
   ) {}
 
   /** Atalho global que foi registrado (para mostrar no menu). */
@@ -37,6 +39,8 @@ export class Bandeja {
       console.warn(`[bandeja] ícone não encontrado em ${this.pastaRecursos}; a bandeja ficaria invisível.`);
     }
     this.imagem = imagem;
+    this.janelas.aoMudar(() => this.atualizar());
+    if (this.semIconeNaTela) return;
     this.tray = new Tray(imagem);
     this.tray.setToolTip('Inglês Desktop');
     if (cliqueDaBandeja(process.platform) === 'alternar-chat') {
@@ -50,7 +54,6 @@ export class Bandeja {
     }
     // Linux: o menu de contexto fixo (atualizar() o mantém em dia) é aberto pelo próprio ambiente.
     this.atualizar();
-    this.janelas.aoMudar(() => this.atualizar());
   }
 
   destruir(): void {
@@ -111,6 +114,11 @@ export class Bandeja {
     if (!img) return { vazio: true, largura: 0, altura: 0, modelo: false };
     const { width, height } = img.getSize();
     return { vazio: img.isEmpty(), largura: width, altura: height, modelo: img.isTemplateImage() };
+  }
+
+  /** Só para os testes: existe um ícone de verdade na barra de menus/bandeja? (não no modo oculto) */
+  temIconeNaTela(): boolean {
+    return this.tray !== null && !this.tray.isDestroyed();
   }
 
   /** Só para os testes: os itens como a pessoa os vê. */

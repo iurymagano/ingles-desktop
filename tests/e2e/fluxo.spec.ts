@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import type { Janelas } from '../../src/main/janelas';
 import { type Sessao, abrirApp, lerJsonDe } from './app';
 
 let s: Sessao;
@@ -11,9 +12,10 @@ test.afterEach(async () => {
 
 test('o chat é uma janela sempre no topo, sem moldura e com os textos em português', async () => {
   const info = await s.app.evaluate(() => {
-    const j = (globalThis as unknown as { __ingles: { janelas: { janelaChat: Electron.BrowserWindow } } }).__ingles.janelas.janelaChat;
+    const janelas = (globalThis as unknown as { __ingles: { janelas: Janelas } }).__ingles.janelas;
+    const j = janelas.janelaChat as Electron.BrowserWindow;
     const b = j.getBounds();
-    return { noTopo: j.isAlwaysOnTop(), largura: b.width, altura: b.height };
+    return { noTopo: janelas.noTopoDe(j), largura: b.width, altura: b.height };
   });
   expect(info.noTopo).toBe(true);
   expect(info.largura).toBe(400);

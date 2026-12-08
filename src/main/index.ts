@@ -19,6 +19,9 @@ import { criarMotorKokoro } from './voz/kokoro';
 import { resumoSeguroDeErro } from './tutor/sanitizar';
 
 const modoTeste = process.env.INGLES_TESTE === '1';
+// Só nos testes: INGLES_TESTE_OCULTO=1 deixa as janelas fora da tela, sem foco, sem ficar por cima e sem ícone
+// na bandeja, para o e2e e os prints nunca aparecerem nem roubarem o foco de quem usa o computador.
+const modoOculto = modoTeste && process.env.INGLES_TESTE_OCULTO === '1';
 
 // Em desenvolvimento a chave pode vir de um .env local (ignorado pelo git). Nunca nos testes
 // (para um .env real do desenvolvedor não entrar no e2e) nem no app empacotado.
@@ -37,7 +40,18 @@ app.setName('Inglês Desktop');
 // para os testes passarem pela captura de verdade sem hardware e sem pedido de permissão.
 if (falaFalsaAtiva()) app.commandLine.appendSwitch('use-fake-device-for-media-stream');
 
-if (!app.requestSingleInstanceLock()) {
+if (modoOculto) {
+  // Sem ícone no Dock e sem ativar o app; o Chromium não pode "economizar" as janelas fora da tela
+  // (senão o renderer para de pintar e os prints saem vazios).
+  if (process.platform === 'darwin') app.setActivationPolicy('accessory');
+  app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+  app.commandLine.appendSwitch('disable-renderer-backgrounding');
+  app.commandLine.appendSwitch('disable-background-timer-throttling');
+  app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+}
+
+// O teste oculto usa pasta de dados própria e nem tenta a trava: nunca pode "acordar" o app de verdade do usuário.
+if (!modoOculto && !app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   void iniciar();
@@ -75,6 +89,7 @@ async function iniciar(): Promise<void> {
     pastaRenderer: join(__dirname, '../renderer'),
     urlDev: process.env.ELECTRON_RENDERER_URL,
     modoTeste,
+    modoOculto,
   });
 
   const voz = new ServicoVoz({
@@ -100,7 +115,7 @@ async function iniciar(): Promise<void> {
     permissaoConcedida({ permissao, tipos: 'mediaType' in detalhes && detalhes.mediaType ? [detalhes.mediaType] : undefined, doChat: doChat(wc?.id), quadroPrincipal: detalhes.isMainFrame }),
   );
 
-  const bandeja = new Bandeja(janelas, pastaIcones(), () => app.quit());
+  const bandeja = new Bandeja(janelas, pastaIcones(), () => app.quit(), modoOculto);
 
   // Atalho global (Option+Command+E no Mac, Ctrl+Alt+E nos outros): abre o chat e explica o texto copiado.
   // Nos testes o registro é falso, para não tomar uma tecla do computador de quem roda.

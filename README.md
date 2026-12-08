@@ -55,6 +55,7 @@ INGLES_TUTOR=falso INGLES_VOZ=falsa INGLES_FALA=falsa npm run dev
 | `INGLES_FALA_TEXTO` | Com `INGLES_FALA=falsa`, o texto que o reconhecedor falso "ouve" (padrão: uma frase fixa). |
 | `INGLES_MODELOS` | Pasta do modelo do Kokoro (em vez da pasta de dados do app). |
 | `INGLES_MODELOS_FALA` | Pasta do modelo do Whisper (em vez da pasta de dados do app). |
+| `INGLES_TESTE=1` e `INGLES_TESTE_OCULTO=1` | Só nos testes: ganchos de teste e janelas invisíveis (veja "Testes invisíveis"). |
 
 Em desenvolvimento, as variáveis podem ficar num arquivo `.env` na raiz (copie o `.env.example`).
 Esse arquivo é ignorado pelo git e **nunca** é lido pelo app empacotado.
@@ -159,13 +160,42 @@ Permissões e detalhes por sistema em [docs/plataformas.md](docs/plataformas.md)
 | `npm run typecheck` | Confere os tipos (main/preload e renderer) |
 | `npm run lint` | ESLint |
 | `npm test` | Testes unitários (vitest) |
-| `npm run test:e2e` | Build + testes de ponta a ponta com Playwright (abre o app de verdade) |
+| `npm run test:e2e` | Build + testes de ponta a ponta com Playwright (abre o app de verdade, **sem aparecer na tela**: veja "Testes invisíveis") |
 | `npm run pack` | Gera o app do macOS numa pasta, em `release/` |
 | `npm run dist` | Gera os instaladores do sistema em que você está (dmg/zip, nsis, AppImage/deb) |
 | `node scripts/gerar-icones.mjs` | Regera os ícones em `resources/` e `build/` |
 
 Os testes e2e usam o tutor e a voz falsos, uma pasta de dados temporária e um cofre de mentira,
-então não tocam seus dados, sua chave nem a rede. Para rodar a suíte contra o app **empacotado**:
+então não tocam seus dados, sua chave nem a rede.
+
+### Testes invisíveis (modo oculto)
+
+Rodar o e2e, tirar prints ou homologar **não pode aparecer na tela nem roubar o foco** de quem está usando
+o computador (nem fechar ou reiniciar o app que você usa). Por isso os testes abrem o app em **modo oculto**,
+ligado por padrão no `playwright.config.ts` e no `abrirApp` (`tests/e2e/app.ts`), com `INGLES_TESTE_OCULTO=1`
+(só vale junto com `INGLES_TESTE=1`):
+
+- as janelas (chat, bolinha e Preferências) nascem fora da tela (x=-20000, y=-20000), sem moldura, e são
+  mostradas com `showInactive()`, nunca `show()`/`focus()`;
+- sem `alwaysOnTop`, sem `setVisibleOnAllWorkspaces`, `focusable: false`, `skipTaskbar`,
+  `backgroundThrottling: false` e `paintWhenInitiallyHidden: true`;
+- no macOS o app roda como "accessory" (sem ícone no Dock, sem ativar) e o ícone da bandeja não é criado;
+  o menu dela continua montado, então os testes seguem clicando nos itens;
+- o Chromium não "economiza" as janelas fora da tela (`disable-backgrounding-occluded-windows` e afins), então
+  `page.screenshot()` e `capturePage()` saem com o conteúdo de verdade, não pretos;
+- pasta de dados própria (`INGLES_USERDATA`, temporária) e sem a trava de instância única: o app de teste nunca
+  esbarra no app de verdade (que pode estar aberto) e nunca o "acorda".
+
+Como as janelas ficam fora da tela e sem "sempre no topo", os testes de posição e de nível perguntam ao app o
+que ele pediu (`janelas.limites(w)` e `janelas.noTopoDe(w)`), e não ao sistema. `tests/e2e/modo-oculto.spec.ts`
+garante tudo isso (fora da tela, sem foco, sem ícone, conteúdo pintado).
+
+Prints para revisão: `INGLES_PRINTS=<pasta> npx playwright test <arquivo>` salva as capturas na pasta
+(função `print()` em `tests/e2e/prints.ts`), também em modo oculto. Nada de `screencapture` nem de abrir
+`npx electron .` visível para homologar: use o modo oculto. `INGLES_TESTE_OCULTO=0` mostra as janelas de
+verdade, só para depurar um teste por conta própria.
+
+Para rodar a suíte contra o app **empacotado**:
 
 ```bash
 npm run pack

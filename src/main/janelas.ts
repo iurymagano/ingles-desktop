@@ -1,6 +1,6 @@
 import { release } from 'node:os';
 import { join } from 'node:path';
-import { BrowserWindow, type BrowserWindowConstructorOptions, app, screen } from 'electron';
+import { BrowserWindow, type BrowserWindowConstructorOptions, type Rectangle, app, screen } from 'electron';
 import type { EstadoApp, MaterialJanela } from '../shared/tipos';
 import { CANAL } from '../shared/canais';
 import type { ConfigMain } from './config';
@@ -28,7 +28,15 @@ interface Deps {
   urlDev?: string | undefined;
   /** Só os testes: janelas sem roubar o foco do computador de quem está rodando. */
   modoTeste?: boolean;
+  /**
+   * Só os testes (INGLES_TESTE_OCULTO=1): as janelas nascem fora da tela, sem foco e sem ficar por cima,
+   * para o e2e e os prints rodarem sem aparecer nem atrapalhar quem está usando o computador.
+   */
+  modoOculto?: boolean;
 }
+
+/** Onde as janelas ficam no modo oculto: longe de qualquer monitor. */
+export const POSICAO_OCULTA = -20000;
 
 /** Cuida das três janelas (chat, bolinha, preferências) e dos dois interruptores. */
 export class Janelas {
@@ -39,6 +47,9 @@ export class Janelas {
   private ouvintes = new Set<() => void>();
   private modoBolinhaAtual: boolean;
   private sempreNoTopoAtual: boolean;
+  /** Modo oculto: onde a janela estaria (a de verdade está fora da tela) e se ela estaria por cima. */
+  private readonly posicaoLogica = new WeakMap<BrowserWindow, { x: number; y: number }>();
+  private readonly noTopoLogico = new WeakMap<BrowserWindow, boolean>();
 
   constructor(private readonly d: Deps) {
     this.modoBolinhaAtual = d.armazem.dados.modoBolinha;
@@ -61,6 +72,22 @@ export class Janelas {
   }
   get janelaPrefs(): BrowserWindow | null {
     return this.prefs && !this.prefs.isDestroyed() ? this.prefs : null;
+  }
+
+  private get oculto(): boolean {
+    return this.d.modoOculto === true;
+  }
+
+  /** Posição e tamanho da janela como o usuário as veria (no modo oculto, a posição não é a de fora da tela). */
+  limites(w: BrowserWindow): Rectangle {
+    const real = w.getBounds();
+    const logica = this.oculto ? this.posicaoLogica.get(w) : undefined;
+    return logica ? { ...real, ...logica } : real;
+  }
+
+  /** A janela está por cima das outras? (no modo oculto ela nunca fica; aqui vale o que o app pediu) */
+  noTopoDe(w: BrowserWindow): boolean {
+    return this.oculto ? (this.noTopoLogico.get(w) ?? false) : w.isAlwaysOnTop();
   }
 
   material(): MaterialJanela {
@@ -163,31 +190,41 @@ export class Janelas {
   abrirPreferencias(): void {
     const existente = this.janelaPrefs;
     if (existente) {
-      existente.show();
-      existente.focus();
+      if (this.d.modoTeste) {
+        existente.showInactive();
+      } else {
+        existente.show();
+        existente.focus();
+      }
       return;
     }
-    const w = new BrowserWindow({
-      width: 480,
-      height: 700,
-      minWidth: 420,
-      minHeight: 520,
-      show: false,
-      title: 'Preferências',
-      backgroundColor: '#131316',
-      fullscreenable: false,
-      minimizable: false,
-      maximizable: false,
-      alwaysOnTop: true,
-      webPreferences: this.prefsWeb(),
-    });
+    const w = new BrowserWindow(
+      this.paraTeste({
+        width: 480,
+        height: 700,
+        minWidth: 420,
+        minHeight: 520,
+        show: false,
+        title: 'Preferências',
+        backgroundColor: '#131316',
+        fullscreenable: false,
+        minimizable: false,
+        maximizable: false,
+        alwaysOnTop: true,
+        webPreferences: this.prefsWeb(),
+      }),
+    );
     this.prefs = w;
+    this.registrarOculta(w, { x: 0, y: 0 }, true);
     this.endurecer(w);
     w.setMenuBarVisibility(false);
     w.once('ready-to-show', () => {
-      if (!this.d.modoTeste) w.show();
-      else w.showInactive();
-      this.focarApp();
+      if (!this.d.modoTeste) {
+        w.show();
+        this.focarApp();
+      } else {
+        w.showInactive();
+      }
     });
     w.on('closed', () => {
       if (this.prefs === w) this.prefs = null;
@@ -255,15 +292,16 @@ export class Janelas {
     if (process.platform === 'win32' && material === 'acrylic') {
       opcoes.backgroundMaterial = 'acrylic';
     }
-    const w = new BrowserWindow(opcoes);
+    const w = new BrowserWindow(this.paraTeste(opcoes));
     this.chat = w;
+    this.registrarOculta(w, inicial, this.sempreNoTopoAtual);
     this.endurecer(w);
     this.aplicarNivel(w, this.sempreNoTopoAtual);
     this.esconderDockNoMac();
 
     const guardar = () => {
       if (w.isDestroyed() || w.isMinimized()) return;
-      this.d.armazem.atualizar({ chat: w.getBounds() });
+      this.d.armazem.atualizar({ chat: this.limites(w) });
     };
     w.on('moved', guardar);
     w.on('resized', guardar);
@@ -287,7 +325,7 @@ export class Janelas {
   private mostrarOrbe(): void {
     let w = this.janelaOrbe;
     if (!w) w = this.criarOrbe();
-    w.setBounds({ ...this.posicaoBolinha(), width: TAMANHO_BOLINHA, height: TAMANHO_BOLINHA });
+    this.colocar(w, { ...this.posicaoBolinha(), width: TAMANHO_BOLINHA, height: TAMANHO_BOLINHA });
     if (w.webContents.isLoading()) {
       w.once('ready-to-show', () => w.showInactive());
     } else {
@@ -311,25 +349,28 @@ export class Janelas {
 
   private criarOrbe(): BrowserWindow {
     const pos = this.posicaoBolinha();
-    const w = new BrowserWindow({
-      ...pos,
-      width: TAMANHO_BOLINHA,
-      height: TAMANHO_BOLINHA,
-      show: false,
-      frame: false,
-      transparent: true,
-      backgroundColor: '#00000000',
-      hasShadow: process.platform === 'darwin',
-      resizable: false,
-      maximizable: false,
-      minimizable: false,
-      fullscreenable: false,
-      skipTaskbar: true,
-      alwaysOnTop: true,
-      title: 'Inglês Desktop',
-      webPreferences: this.webPreferencesComum(),
-    });
+    const w = new BrowserWindow(
+      this.paraTeste({
+        ...pos,
+        width: TAMANHO_BOLINHA,
+        height: TAMANHO_BOLINHA,
+        show: false,
+        frame: false,
+        transparent: true,
+        backgroundColor: '#00000000',
+        hasShadow: process.platform === 'darwin',
+        resizable: false,
+        maximizable: false,
+        minimizable: false,
+        fullscreenable: false,
+        skipTaskbar: true,
+        alwaysOnTop: true,
+        title: 'Inglês Desktop',
+        webPreferences: this.webPreferencesComum(),
+      }),
+    );
     this.orbe = w;
+    this.registrarOculta(w, pos, true);
     this.endurecer(w);
     // A bolinha fica sempre por cima, mesmo com "Sempre no topo" desligado no chat.
     this.aplicarNivel(w, true);
@@ -345,22 +386,27 @@ export class Janelas {
   moverBolinha(dx: number, dy: number): void {
     const w = this.janelaOrbe;
     if (!w) return;
-    const b = w.getBounds();
+    const b = this.limites(w);
     const area = screen.getDisplayMatching(b).workArea;
     const novo = ficarDentro({ x: b.x + dx, y: b.y + dy, width: TAMANHO_BOLINHA, height: TAMANHO_BOLINHA }, area);
-    w.setBounds(novo);
+    this.colocar(w, novo);
   }
 
   soltarBolinha(): void {
     const w = this.janelaOrbe;
     if (!w) return;
-    const { x, y } = w.getBounds();
+    const { x, y } = this.limites(w);
     this.d.armazem.atualizar({ bolinha: { x, y } }, true);
   }
 
   // ---------- utilidades ----------
 
   private aplicarNivel(w: BrowserWindow, noTopo: boolean): void {
+    if (this.oculto) {
+      // Modo oculto: nada de ficar por cima nem de aparecer em todos os espaços; só guarda o que foi pedido.
+      this.noTopoLogico.set(w, noTopo);
+      return;
+    }
     if (noTopo) {
       w.setAlwaysOnTop(true, 'floating');
       if (process.platform === 'darwin') w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
@@ -377,7 +423,45 @@ export class Janelas {
   }
 
   private focarApp(): void {
-    if (process.platform === 'darwin') app.focus({ steal: true });
+    if (process.platform === 'darwin' && !this.d.modoTeste) app.focus({ steal: true });
+  }
+
+  /** Move a janela; no modo oculto guarda o destino e deixa a de verdade fora da tela. */
+  private colocar(w: BrowserWindow, r: Rectangle): void {
+    if (this.oculto) {
+      this.posicaoLogica.set(w, { x: r.x, y: r.y });
+      w.setBounds({ ...r, x: POSICAO_OCULTA, y: POSICAO_OCULTA });
+    } else {
+      w.setBounds(r);
+    }
+  }
+
+  /** Modo oculto: lembra onde a janela estaria e se ficaria por cima. */
+  private registrarOculta(w: BrowserWindow, pos: { x: number; y: number }, noTopo: boolean): void {
+    if (!this.oculto) return;
+    this.posicaoLogica.set(w, { x: pos.x, y: pos.y });
+    this.noTopoLogico.set(w, noTopo);
+  }
+
+  /**
+   * Opções extras do modo oculto: fora da tela, sem foco, sem ficar por cima, sem item na barra de tarefas
+   * e com o renderer sempre ativo (para o Playwright conseguir tirar print mesmo assim).
+   */
+  private paraTeste(opcoes: BrowserWindowConstructorOptions): BrowserWindowConstructorOptions {
+    if (!this.oculto) return opcoes;
+    return {
+      ...opcoes,
+      x: POSICAO_OCULTA,
+      y: POSICAO_OCULTA,
+      alwaysOnTop: false,
+      // Janela com moldura o macOS puxa de volta para dentro da tela (a de Preferências cairia no canto): sem moldura ela fica onde pedimos.
+      frame: false,
+      focusable: false,
+      skipTaskbar: true,
+      paintWhenInitiallyHidden: true,
+      enableLargerThanScreen: true,
+      webPreferences: { ...opcoes.webPreferences, backgroundThrottling: false },
+    };
   }
 
   private webPreferencesComum() {

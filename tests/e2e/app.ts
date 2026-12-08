@@ -27,26 +27,33 @@ export interface Sessao {
 
 type Env = Record<string, string>;
 
+/**
+ * Ambiente de todo app aberto pelos testes: tutor, voz e cofre falsos, pasta de dados própria e,
+ * por padrão, MODO OCULTO (janelas fora da tela, sem foco, sem ícone na bandeja): rodar o e2e nunca
+ * aparece nem rouba o foco de quem está usando o computador. INGLES_TESTE_OCULTO=0 desliga, só para depurar.
+ */
+export function ambienteDeTeste(dados: string, extra: Env = {}): Env {
+  return {
+    ...(process.env as Env),
+    INGLES_TESTE: '1',
+    INGLES_TESTE_OCULTO: process.env.INGLES_TESTE_OCULTO ?? '1',
+    INGLES_TUTOR: 'falso',
+    INGLES_VOZ: 'falsa',
+    INGLES_COFRE: 'falso',
+    INGLES_USERDATA: dados,
+    // Nada do ambiente de quem roda os testes pode vazar para dentro do app.
+    ANTHROPIC_API_KEY: '',
+    AI_MODEL: '',
+    FISH_API_KEY: '',
+    FISH_VOICE_ID: '',
+    ...extra,
+  };
+}
+
 /** Abre o app construído (out/) com tutor e voz falsos e uma pasta de dados só dele. */
 export async function abrirApp(extra: Env = {}): Promise<Sessao> {
   const dados = mkdtempSync(join(tmpdir(), 'ingles-e2e-'));
-  const app = await electron.launch({
-    ...lancamento(),
-    env: {
-      ...(process.env as Env),
-      INGLES_TESTE: '1',
-      INGLES_TUTOR: 'falso',
-      INGLES_VOZ: 'falsa',
-      INGLES_COFRE: 'falso',
-      INGLES_USERDATA: dados,
-      // Nada do ambiente de quem roda os testes pode vazar para dentro do app.
-      ANTHROPIC_API_KEY: '',
-      AI_MODEL: '',
-      FISH_API_KEY: '',
-      FISH_VOICE_ID: '',
-      ...extra,
-    },
-  });
+  const app = await electron.launch({ ...lancamento(), env: ambienteDeTeste(dados, extra) });
   const chat = await paginaDe(app, '/chat/');
   await chat.waitForSelector('#aba-chat');
   return {

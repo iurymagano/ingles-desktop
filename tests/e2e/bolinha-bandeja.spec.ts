@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { type Ganchos, type Sessao, abrirApp, lancamento, paginaDe } from './app';
+import { type Ganchos, type Sessao, abrirApp, ambienteDeTeste, lancamento, paginaDe } from './app';
 
 let s: Sessao;
 test.beforeEach(async () => {
@@ -14,12 +14,13 @@ async function estadoDasJanelas(sessao: Sessao) {
     const g = (globalThis as unknown as { __ingles: Ganchos }).__ingles;
     const chat = g.janelas.janelaChat;
     const orbe = g.janelas.janelaOrbe;
+    // No modo oculto a janela de verdade fica fora da tela e sem "sempre no topo": o app responde pelo que pediu.
     return {
       chatVisivel: chat?.isVisible() ?? false,
-      chatNoTopo: chat?.isAlwaysOnTop() ?? false,
+      chatNoTopo: chat ? g.janelas.noTopoDe(chat) : false,
       orbeVisivel: orbe?.isVisible() ?? false,
-      orbeNoTopo: orbe?.isAlwaysOnTop() ?? false,
-      orbe: orbe?.getBounds() ?? null,
+      orbeNoTopo: orbe ? g.janelas.noTopoDe(orbe) : false,
+      orbe: orbe ? g.janelas.limites(orbe) : null,
       area: screen.getPrimaryDisplay().workArea,
       modoBolinha: g.janelas.modoBolinha,
     };
@@ -121,15 +122,7 @@ test('o modo bolinha e a posição da janela são lembrados ao abrir de novo', a
   const { _electron: electron } = await import('@playwright/test');
   const novo = await electron.launch({
     ...lancamento(),
-    env: {
-      ...(process.env as Record<string, string>),
-      INGLES_TESTE: '1',
-      INGLES_TUTOR: 'falso',
-      INGLES_VOZ: 'falsa',
-      INGLES_COFRE: 'falso',
-      INGLES_USERDATA: s.dados,
-      ANTHROPIC_API_KEY: '',
-    },
+    env: ambienteDeTeste(s.dados),
   });
   try {
     await paginaDe(novo, '/orbe/');
