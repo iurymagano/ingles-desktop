@@ -157,6 +157,20 @@ const REGRAS: Regra[] = [
 ];
 
 /**
+ * O que foi ouvido é a própria palavra sem o final ("year" no lugar de "years"): o problema é o final
+ * que sumiu, não o começo da palavra. Aí as dicas do começo (como a do "y") estariam erradas.
+ */
+function dicaDoFinalQueSumiu(alvo: string, ouvido: string): string | null {
+  if (ouvido.length < 3 || ouvido.length >= alvo.length || !alvo.startsWith(ouvido)) return null;
+  const final = alvo.slice(ouvido.length);
+  if (final === 's' || final === 'es') {
+    return `o "s" do final ficou de fora: termine "${alvo}" com o som de "s" ou "z" no fim, sem cortar a palavra.`;
+  }
+  if (final === 'ed') return `o "-ed" do final ficou de fora: termine "${alvo}" com o "d" ou "t" no fim, sem cortar a palavra.`;
+  return null;
+}
+
+/**
  * Dica curta, em português, para uma palavra que saiu diferente. Devolve null quando a tabela não
  * tem nada útil a dizer (melhor calar do que inventar).
  */
@@ -164,6 +178,8 @@ export function dicaDaPalavra(palavra: string, ouvido?: string): string | null {
   const alvo = palavra.toLowerCase().replace(/[^a-z']/g, '').replace(/^'+|'+$/g, '');
   if (!alvo || !VOGAL.test(alvo)) return null;
   const ouvidoLimpo = (ouvido ?? '').toLowerCase().replace(/[^a-z']/g, '');
+  const final = dicaDoFinalQueSumiu(alvo, ouvidoLimpo);
+  if (final) return final;
   const feita = PALAVRAS[alvo];
   if (feita) return feita;
   for (const regra of REGRAS) if (regra.serve(alvo, ouvidoLimpo)) return regra.dica(alvo);
@@ -173,6 +189,7 @@ export function dicaDaPalavra(palavra: string, ouvido?: string): string | null {
 /** Nome da regra que serviu (para os testes). */
 export function regraDaPalavra(palavra: string, ouvido = ''): string | null {
   const alvo = palavra.toLowerCase().replace(/[^a-z']/g, '');
+  if (dicaDoFinalQueSumiu(alvo, ouvido.toLowerCase().replace(/[^a-z']/g, ''))) return 'final-que-sumiu';
   if (PALAVRAS[alvo]) return `palavra:${alvo}`;
   return REGRAS.find((r) => r.serve(alvo, ouvido.toLowerCase()))?.id ?? null;
 }

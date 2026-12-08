@@ -47,6 +47,16 @@ test('registra o atalho padrão da plataforma e mostra no menu da bandeja', asyn
   expect(await s.app.evaluate(() => (globalThis as unknown as G).__ingles.config.publica().atalhoEstado)).toBe('ativo');
 });
 
+test('com o chip em "Corrigir texto": o atalho continua explicando (volta o modo para "Explicar")', async () => {
+  await s.chat.getByRole('radio', { name: 'Corrigir texto' }).click();
+  await copiar('nice to meet you');
+  expect(await apertar(PADRAO)).toBe(true);
+  await expect(s.chat.locator('.me')).toHaveText('nice to meet you');
+  await expect(s.chat.locator('.phrase b')).toHaveText('Nice to meet you.');
+  await expect(s.chat.locator('.cartao-texto')).toHaveCount(0);
+  await expect(s.chat.getByRole('radio', { name: 'Explicar' })).toHaveAttribute('aria-checked', 'true');
+});
+
 test('com texto copiado: abre o chat e explica o texto como se tivesse sido digitado', async () => {
   await esconderChat();
   expect(await chatVisivel()).toBe(false);

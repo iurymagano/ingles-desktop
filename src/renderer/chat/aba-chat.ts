@@ -283,6 +283,8 @@ export function criarAbaChat(): AbaChat {
     el,
     focar: () => caixa.focus(),
     explicar: (texto) => {
+      // O atalho é sempre "explicar", mesmo que o chip tenha ficado em "Corrigir texto".
+      if (modo !== 'explicar') definirModo('explicar');
       if (!ocupado) {
         void enviar(texto);
         return;

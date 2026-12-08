@@ -7,6 +7,16 @@ describe('dicaDaPalavra', () => {
     expect(dicaDaPalavra('working', 'walking')).toContain('ér');
   });
 
+  it('se o reconhecimento ouviu a palavra sem o final, a dica fala do final e não do começo', () => {
+    const dica = dicaDaPalavra('years.', 'year') ?? '';
+    expect(dica).toContain('"s" do final');
+    expect(dica).not.toContain('engolir o y');
+    expect(regraDaPalavra('years', 'year')).toBe('final-que-sumiu');
+    expect(dicaDaPalavra('worked', 'work')).toContain('"-ed" do final');
+    // Outra troca qualquer continua com a dica da palavra.
+    expect(dicaDaPalavra('years', 'ears')).toContain('yirz');
+  });
+
   it.each([
     ['mouth', 'th'],
     ['this', 'th-vozeado'],

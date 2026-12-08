@@ -9,6 +9,7 @@ import type { ServicoFala } from './fala';
 import type { Janelas } from './janelas';
 import type { RepositorioPalavras } from './palavras';
 import { conversar, corrigir, perguntar } from './tutor';
+import { resumoSeguroDeErro } from './tutor/sanitizar';
 import type { ServicoVoz } from './voz';
 
 const Texto = z.string().max(2000);
@@ -82,10 +83,15 @@ export function registrarIpc({ janelas, config, palavras, voz, fala, microfone, 
   /** Salvamento automático: o que o Claude explicou entra nas Palavras, sem duplicar, se a preferência estiver ligada. */
   const guardarTrechos = (fraseOrigem: string, trechos: readonly Trecho[]): void => {
     if (!config.palavrasAuto || trechos.length === 0) return;
-    palavras.salvarLote(
-      fraseOrigem,
-      trechos.map((t) => ({ termo: t.en, traducao: t.pt })),
-    );
+    try {
+      palavras.salvarLote(
+        fraseOrigem,
+        trechos.map((t) => ({ termo: t.en, traducao: t.pt })),
+      );
+    } catch (erro) {
+      // Disco cheio ou sem permissão: a explicação já chegou, o salvamento é só um bônus. Não derruba a resposta.
+      console.error(`[palavras] não consegui salvar os trechos: ${resumoSeguroDeErro(erro)}`);
+    }
   };
 
   tratar(CANAL.tutorPerguntar, async (texto: unknown) => {

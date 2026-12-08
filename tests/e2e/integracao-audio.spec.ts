@@ -141,6 +141,8 @@ test.describe('conversa', () => {
     await gravarEVer(natural.locator('button.mc'), "i've been working here for two year");
     await expect(painel().locator('.ms-chip')).toHaveCount(7);
     await expect(painel().locator('.ms-chip.errada')).toHaveText([/years/]);
+    // O reconhecedor ouviu "year": a dica é sobre o "s" que sumiu, não sobre o "y".
+    await expect(painel().locator('.ms-dica')).toContainText('"s" do final');
     await print(s.chat, '2-conversa-microfone-mais-natural');
     await s.chat.keyboard.press('Escape');
     await expect(painel()).toHaveCount(0);
