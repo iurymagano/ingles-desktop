@@ -72,7 +72,7 @@ export class ServicoFala {
     try {
       await this.deps.whisper.preparar();
       if (this.deps.whisper.estado() !== 'pronto') {
-        return { ok: false, mensagem: 'O reconhecimento de fala não carregou. Confira a internet (o modelo baixa uma vez) e tente de novo.' };
+        return { ok: false, mensagem: 'O reconhecimento de fala não carregou. Confira a internet (ele baixa uma vez só) e tente de novo.' };
       }
       const texto = await this.deps.whisper.reconhecer(amostras);
       return { ok: true, texto, ms: Date.now() - inicio };

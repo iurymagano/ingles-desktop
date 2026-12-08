@@ -4,9 +4,9 @@ import type { CodigoErro, MotorVoz, StatusVoz } from './tipos';
 export function rotuloMotor(motor: MotorVoz | null): string | null {
   switch (motor) {
     case 'kokoro':
-      return 'Kokoro (voz local)';
+      return 'voz natural (baixada no computador)';
     case 'fish':
-      return 'Fish Audio';
+      return 'voz online';
     case 'sistema':
     case 'say':
     case 'spd-say':
@@ -23,9 +23,9 @@ export function rotuloMotor(motor: MotorVoz | null): string | null {
 /** Texto da etiqueta de voz: o andamento do download tem prioridade sobre o último motor. */
 export function textoEtiquetaVoz(status: StatusVoz | null, motor: MotorVoz | null): string | null {
   if (status?.estado === 'baixando') {
-    return status.pct && status.pct > 0 ? `Baixando a voz... ${Math.min(99, Math.round(status.pct))}%` : 'Baixando a voz...';
+    return status.pct && status.pct > 0 ? `Baixando a voz natural… ${Math.min(99, Math.round(status.pct))}%` : 'Baixando a voz natural…';
   }
-  if (status?.estado === 'carregando') return 'Preparando a voz...';
+  if (status?.estado === 'carregando') return 'Preparando a voz natural…';
   const nome = rotuloMotor(motor);
   return nome ? `Voz: ${nome}` : null;
 }

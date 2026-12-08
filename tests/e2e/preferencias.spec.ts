@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { abrirApp, paginaDe } from './app';
+import { print } from './prints';
 
 // Valor inventado só para os testes; nunca é enviado a lugar nenhum.
 const CHAVE_DE_TESTE = 'chave-inventada-para-teste-0123456789';
@@ -67,11 +68,11 @@ test('chave vinda da variável de ambiente: diz a origem e não oferece "Remover
     await expect(campoClaude.locator('.selo')).toHaveText('configurada pela variável de ambiente');
     await expect(campoClaude.getByRole('button', { name: 'Remover' })).toBeHidden();
     await expect(campoClaude).toContainText('ANTHROPIC_API_KEY');
-    // A Fish segue a mesma regra; o identificador da voz (sem variável) continua "não configurada".
-    const campoFish = prefs.locator('.campo', { has: prefs.getByLabel('Chave da Fish Audio') });
+    // A chave da voz online segue a mesma regra; o identificador da voz (sem variável) continua "não configurada".
+    const campoFish = prefs.locator('.campo', { has: prefs.getByLabel('Chave da voz online') });
     await expect(campoFish.locator('.selo')).toHaveText('configurada pela variável de ambiente');
     await expect(campoFish.getByRole('button', { name: 'Remover' })).toBeHidden();
-    const voz = prefs.locator('.campo', { has: prefs.getByLabel('Identificador da voz (reference_id)') });
+    const voz = prefs.locator('.campo', { has: prefs.getByLabel('Identificador da voz online') });
     await expect(voz.locator('.selo')).toHaveText('não configurada');
     expect(await prefs.locator('body').innerText()).not.toContain(CHAVE_DE_TESTE);
   } finally {
@@ -129,6 +130,39 @@ test('o modelo digitado nas Preferências passa a valer', async () => {
     await expect
       .poll(() => s.app.evaluate(() => (globalThis as unknown as { __ingles: { config: { modeloEfetivo(): string } } }).__ingles.config.modeloEfetivo()))
       .toBe('claude-haiku-5');
+  } finally {
+    await s.encerrar();
+  }
+});
+
+test('Preferências e etiqueta de voz não citam o nome do motor (Kokoro, Whisper, Fish)', async () => {
+  const s = await abrirApp();
+  try {
+    await s.app.evaluate(() => {
+      (globalThis as unknown as { __ingles: { janelas: { abrirPreferencias(): void } } }).__ingles.janelas.abrirPreferencias();
+    });
+    const prefs = await paginaDe(s.app, '/prefs/');
+    await expect(prefs.getByLabel('Tipo de voz natural')).toBeVisible();
+    // Só o rótulo amigável aparece (nem o id técnico, tipo af_heart).
+    await expect(prefs.getByLabel('Tipo de voz natural').locator('option')).toHaveText([
+      'Feminina americana',
+      'Masculina americana',
+      'Feminina britânica',
+      'Masculina britânica',
+    ]);
+    await expect(prefs.getByLabel('Voz', { exact: true }).locator('option')).toHaveText([
+      'Automática (a melhor voz disponível)',
+      'Voz natural (baixada no computador)',
+      'Voz online (precisa de chave e voz)',
+      'Voz do sistema',
+    ]);
+    const visivel = await prefs.locator('body').innerText();
+    // As opções de <select> não entram no innerText em todo SO: junta também o texto delas.
+    const opcoes = await prefs.locator('option').allTextContents();
+    const tudo = [visivel, ...opcoes].join('\n');
+    expect(tudo).not.toMatch(/kokoro|whisper|fish|af_heart|am_michael|bf_emma|bm_george/i);
+    expect(await s.chat.locator('body').innerText()).not.toMatch(/kokoro|whisper|fish/i);
+    await print(prefs, 'prefs-voz-sem-nome-de-motor');
   } finally {
     await s.encerrar();
   }

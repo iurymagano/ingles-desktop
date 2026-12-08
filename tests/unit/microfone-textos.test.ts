@@ -31,10 +31,10 @@ describe('legendaDaNota', () => {
 
 describe('textoDoModelo', () => {
   it('mostra o progresso só enquanto baixa ou carrega', () => {
-    expect(textoDoModelo('baixando', 41.6)).toBe('Baixando o modelo de reconhecimento (42%)');
-    expect(textoDoModelo('baixando')).toBe('Baixando o modelo de reconhecimento');
-    expect(textoDoModelo('baixando', 0)).toBe('Baixando o modelo de reconhecimento');
-    expect(textoDoModelo('carregando')).toBe('Preparando o reconhecimento de fala');
+    expect(textoDoModelo('baixando', 41.6)).toBe('Baixando o reconhecimento de fala… 42%');
+    expect(textoDoModelo('baixando')).toBe('Baixando o reconhecimento de fala…');
+    expect(textoDoModelo('baixando', 0)).toBe('Baixando o reconhecimento de fala…');
+    expect(textoDoModelo('carregando')).toBe('Preparando o reconhecimento de fala…');
     expect(textoDoModelo('pronta')).toBeNull();
     expect(textoDoModelo('indisponivel')).toBeNull();
   });

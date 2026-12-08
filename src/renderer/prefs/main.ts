@@ -21,9 +21,9 @@ type Atualizador = (c: ConfigPublica) => void;
 const atualizadores: Atualizador[] = [];
 
 const OPCOES_VOZ: ReadonlyArray<{ valor: PreferenciaVoz; rotulo: string }> = [
-  { valor: 'auto', rotulo: 'Automática (Kokoro, depois Fish, depois a do sistema)' },
-  { valor: 'kokoro', rotulo: 'Kokoro (voz natural, roda no seu computador)' },
-  { valor: 'fish', rotulo: 'Fish Audio (precisa de chave e voz)' },
+  { valor: 'auto', rotulo: 'Automática (a melhor voz disponível)' },
+  { valor: 'kokoro', rotulo: 'Voz natural (baixada no computador)' },
+  { valor: 'fish', rotulo: 'Voz online (precisa de chave e voz)' },
   { valor: 'sistema', rotulo: 'Voz do sistema' },
 ];
 
@@ -137,7 +137,7 @@ function montar(raiz: HTMLElement): void {
       h(
         'p',
         null,
-        'Por segurança o app não guarda chaves em texto puro. Defina as variáveis de ambiente ANTHROPIC_API_KEY (e, se quiser a voz da Fish, FISH_API_KEY e FISH_VOICE_ID) e abra o app de novo. No Linux, instalar o GNOME Keyring ou o KWallet também resolve.',
+        'Por segurança o app não guarda chaves em texto puro. Defina a variável de ambiente ANTHROPIC_API_KEY (e as da voz online, se quiser; estão no README) e abra o app de novo. No Linux, instalar o GNOME Keyring ou o KWallet também resolve.',
       ),
     ),
   );
@@ -246,13 +246,13 @@ function montar(raiz: HTMLElement): void {
   const blocoVoz = secao(
     'Voz em inglês',
     linhaCampo('Voz', voz),
-    linhaCampo('Voz do Kokoro', vozKokoro, 'Na primeira vez o app baixa o modelo (cerca de 90 MB) e depois funciona sem internet.'),
+    linhaCampo('Tipo de voz natural', vozKokoro, 'Na primeira vez o app baixa a voz (cerca de 90 MB) e depois funciona sem internet.'),
     h(
       'div',
       { class: 'campo' },
       h('div', { class: 'cab-campo' }, h('label', { class: 'rotulo', for: 'velocidade' }, 'Velocidade'), velocidadeValor),
       velocidade,
-      h('p', { class: 'dica' }, 'Também fica no botão pequeno do chat e de Palavras. O Kokoro já gera o áudio nessa velocidade.'),
+      h('p', { class: 'dica' }, 'Também fica no botão pequeno do chat e de Palavras. A voz natural já gera o áudio nessa velocidade.'),
     ),
     h(
       'div',
@@ -341,25 +341,25 @@ function montar(raiz: HTMLElement): void {
     ),
   );
 
-  // ---- Fish (opcional) ----
+  // ---- Voz online (opcional) ----
   const blocoFish = secao(
-    'Fish Audio (opcional)',
-    h('p', { class: 'dica' }, 'Só é usada se você informar a chave e o identificador da voz. Sem isso, o app usa o Kokoro.'),
+    'Voz online (opcional)',
+    h('p', { class: 'dica' }, 'Só é usada se você informar a chave e o identificador da voz. Sem isso, o app usa a voz natural.'),
     campoSegredo({
       campo: 'fishChave',
-      rotulo: 'Chave da Fish Audio',
+      rotulo: 'Chave da voz online',
       placeholder: 'Cole a chave aqui',
       estado: (c) => c.fishChave === 'configurada',
       origem: (c) => c.fishChaveOrigem,
-      avisoDoAmbiente: 'A variável FISH_API_KEY tem prioridade sobre uma chave salva aqui.',
+      avisoDoAmbiente: 'A variável de ambiente da chave da voz online tem prioridade sobre uma chave salva aqui.',
     }),
     campoSegredo({
       campo: 'fishVoiceId',
-      rotulo: 'Identificador da voz (reference_id)',
+      rotulo: 'Identificador da voz online',
       placeholder: 'Cole o identificador aqui',
       estado: (c) => c.fishVoiceId === 'configurado',
       origem: (c) => c.fishVoiceIdOrigem,
-      avisoDoAmbiente: 'A variável FISH_VOICE_ID tem prioridade sobre um identificador salvo aqui.',
+      avisoDoAmbiente: 'A variável de ambiente do identificador da voz tem prioridade sobre um identificador salvo aqui.',
     }),
   );
 

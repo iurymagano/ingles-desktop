@@ -214,7 +214,7 @@ export class ConfigMain {
         ok: false,
         mensagem:
           'Este sistema não tem um cofre de senhas disponível, então não vou gravar a chave em texto puro. ' +
-          'Defina a variável de ambiente ANTHROPIC_API_KEY (ou FISH_API_KEY e FISH_VOICE_ID) antes de abrir o app.',
+          'Defina a variável de ambiente da chave (ANTHROPIC_API_KEY, ou as da voz online, que estão no README) antes de abrir o app.',
       };
     }
     try {

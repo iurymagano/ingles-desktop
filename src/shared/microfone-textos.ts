@@ -39,11 +39,11 @@ export function legendaDaNota(certas: number, total: number): string {
   return certas === 1 ? 'palavra bem pronunciada' : 'palavras bem pronunciadas';
 }
 
-/** Mensagem do download do modelo de reconhecimento (primeira vez). */
+/** Mensagem do download do reconhecimento de fala (primeira vez). */
 export function textoDoModelo(estado: 'baixando' | 'carregando' | 'pronta' | 'indisponivel', pct?: number): string | null {
   if (estado === 'baixando') {
-    return pct !== undefined && pct > 0 ? `Baixando o modelo de reconhecimento (${Math.round(pct)}%)` : 'Baixando o modelo de reconhecimento';
+    return pct !== undefined && pct > 0 ? `Baixando o reconhecimento de fala… ${Math.round(pct)}%` : 'Baixando o reconhecimento de fala…';
   }
-  if (estado === 'carregando') return 'Preparando o reconhecimento de fala';
+  if (estado === 'carregando') return 'Preparando o reconhecimento de fala…';
   return null;
 }
