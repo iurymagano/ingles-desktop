@@ -4,6 +4,7 @@ import type { ErroTutor, RespostaTutor } from '../../shared/tipos';
 import { api } from '../comum/api';
 import { avisar } from '../comum/aviso';
 import { botaoAudio } from '../comum/botao-audio';
+import { botaoMicrofone } from '../comum/controle-microfone';
 import { botaoRepetir } from '../comum/controle-repetir';
 import { linhaVelocidade } from '../comum/controle-velocidade';
 import { h } from '../comum/dom';
@@ -181,6 +182,7 @@ export function criarAbaChat(): AbaChat {
         'div',
         { class: 'phrase' },
         h('b', { lang: 'en' }, r.frase_en),
+        botaoMicrofone(`frase:${id}`, r.frase_en),
         botaoRepetir(`frase:${id}`, r.frase_en),
         botaoAudio(`frase:${id}`, r.frase_en, 'Ouvir a frase inteira', true),
       ),
@@ -206,6 +208,7 @@ export function criarAbaChat(): AbaChat {
                   'div',
                   { class: 'acts' },
                   botaoMarcador(t.en, t.pt, r.frase_en),
+                  botaoMicrofone(`trecho:${id}:${i}`, t.en),
                   botaoAudio(`trecho:${id}:${i}`, t.en, `Ouvir: ${t.en}`),
                 ),
               ),
@@ -222,6 +225,7 @@ export function criarAbaChat(): AbaChat {
             'div',
             { class: 'acts' },
             botaoMarcador(x.en, x.pt, r.frase_en),
+            botaoMicrofone(`ex:${id}:${i}`, x.en),
             botaoRepetir(`ex:${id}:${i}`, x.en),
             botaoAudio(`ex:${id}:${i}`, x.en, `Ouvir: ${x.en}`),
           ),
