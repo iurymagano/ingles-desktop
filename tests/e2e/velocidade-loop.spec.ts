@@ -18,18 +18,23 @@ async function pergunta(texto: string): Promise<void> {
 }
 
 /** Conta quantas vezes o navegador mandou tocar um áudio (cada audição do loop é um play). */
+interface Contador {
+  __plays: number;
+  HTMLMediaElement: { prototype: { play(): Promise<void> } };
+}
 async function contarPlays(): Promise<void> {
   await s.chat.evaluate(() => {
-    const w = window as unknown as { __plays: number };
+    const w = globalThis as unknown as Contador;
     w.__plays = 0;
-    const original = HTMLMediaElement.prototype.play;
-    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+    const proto = w.HTMLMediaElement.prototype;
+    const original = proto.play;
+    proto.play = function (this: unknown) {
       w.__plays++;
       return original.call(this);
     };
   });
 }
-const plays = () => s.chat.evaluate(() => (window as unknown as { __plays: number }).__plays);
+const plays = () => s.chat.evaluate(() => (globalThis as unknown as Contador).__plays);
 
 test.describe('velocidade da fala', () => {
   test('quem nunca mexeu começa em 0,85x, com o botão no chat acima da caixa de texto', async () => {
