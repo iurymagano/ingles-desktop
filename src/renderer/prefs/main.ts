@@ -269,12 +269,25 @@ function montar(raiz: HTMLElement): void {
     h('p', { class: 'dica' }, 'Use se o fundo transparente ficar estranho ou difícil de ler no seu computador.'),
   );
 
+  // ---- Palavras ----
+  const auto = h('input', { id: 'palavras-auto', type: 'checkbox' });
+  auto.addEventListener('change', () => void api.config.salvar({ palavrasAuto: auto.checked }));
+  atualizadores.push((c) => {
+    auto.checked = c.palavrasAuto;
+  });
+  const blocoPalavras = secao(
+    'Palavras',
+    h('label', { class: 'marca', for: 'palavras-auto' }, auto, h('span', null, 'Salvar automaticamente os trechos explicados')),
+    h('p', { class: 'dica' }, 'Os trechos explicados no Chat e na Conversa entram na aba Palavras sozinhos. Desligado, você guarda um a um pelo marcador.'),
+  );
+
   raiz.append(
     h('header', { class: 'topo' }, h('h1', null, 'Preferências')),
     semCofre,
     blocoClaude,
     blocoVoz,
     blocoFish,
+    blocoPalavras,
     blocoAparencia,
   );
 }

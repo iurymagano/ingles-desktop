@@ -81,8 +81,10 @@ export function registrarIpc({ janelas, config, palavras, voz }: Deps): void {
     return r;
   });
   tratar(CANAL.tutorConversar, async (pedido: unknown) => {
-    const r = await conversar(PedidoConversaSchema.parse(pedido), config);
-    if (r.ok && r.resposta.ajuda) guardarTrechos(r.resposta.ajuda.frase_en, r.resposta.ajuda.trechos);
+    const dado = PedidoConversaSchema.parse(pedido);
+    const r = await conversar(dado, config);
+    // A origem da palavra é o que a pessoa escreveu ("como eu digo...?"), que é o que ela vai reconhecer.
+    if (r.ok && r.resposta.ajuda) guardarTrechos(dado.mensagem.trim() || r.resposta.ajuda.frase_en, r.resposta.ajuda.trechos);
     return r;
   });
   tratar(CANAL.tutorCorrigir, (texto: unknown) => corrigir(TextoLongo.parse(texto), config));
