@@ -1,8 +1,10 @@
 import { type IpcMainEvent, type IpcMainInvokeEvent, ipcMain } from 'electron';
 import { z } from 'zod';
 import { CANAL } from '../shared/canais';
-import type { ConfigPublica, ResultadoSegredo } from '../shared/tipos';
+import { MAX_AMOSTRAS_FALA } from '../shared/audio-pcm';
+import type { ConfigPublica, PermissaoMicrofone, ResultadoSegredo } from '../shared/tipos';
 import type { ConfigMain } from './config';
+import type { ServicoFala } from './fala';
 import type { Janelas } from './janelas';
 import type { RepositorioPalavras } from './palavras';
 import { perguntar } from './tutor';
@@ -25,6 +27,8 @@ const PreferenciasSchema = z
   })
   .partial()
   .strict();
+/** Áudio do microfone: PCM float mono a 16 kHz, dentro do limite de duração. */
+const AmostrasSchema = z.custom<Float32Array>((v) => v instanceof Float32Array && v.length > 0 && v.length <= MAX_AMOSTRAS_FALA, 'áudio inválido');
 const CampoSchema = z.enum(['claude', 'fishChave', 'fishVoiceId']);
 const MotorSchema = z.enum(['kokoro', 'fish', 'sistema', 'say', 'spd-say', 'espeak-ng', 'powershell', 'falsa']);
 
@@ -33,10 +37,13 @@ interface Deps {
   config: ConfigMain;
   palavras: RepositorioPalavras;
   voz: ServicoVoz;
+  fala: ServicoFala;
+  /** Pede ao sistema a permissão do microfone (só ao clicar no botão). */
+  microfone(): Promise<PermissaoMicrofone>;
 }
 
 /** Registra todos os canais IPC. O renderer nunca recebe segredo: só estados. */
-export function registrarIpc({ janelas, config, palavras, voz }: Deps): void {
+export function registrarIpc({ janelas, config, palavras, voz, fala, microfone }: Deps): void {
   /** Só aceita mensagens vindas das nossas próprias janelas. */
   const nossa = (e: IpcMainEvent | IpcMainInvokeEvent): boolean =>
     [janelas.janelaChat, janelas.janelaOrbe, janelas.janelaPrefs].some((w) => w?.webContents.id === e.sender.id);
@@ -70,6 +77,10 @@ export function registrarIpc({ janelas, config, palavras, voz }: Deps): void {
   tratar(CANAL.vozFalar, (texto: unknown) => voz.falar(Texto.parse(texto)));
   tratar(CANAL.vozFalarNativo, (texto: unknown) => voz.falarNativo(Texto.parse(texto)));
   tratar(CANAL.vozParar, () => voz.parar());
+
+  tratar(CANAL.falaReconhecer, (amostras: unknown) => fala.reconhecer(AmostrasSchema.parse(amostras)));
+  tratar(CANAL.falaPreparar, () => fala.preparar());
+  tratar(CANAL.falaMicrofone, () => microfone());
 
   tratar(CANAL.configObter, () => config.publica());
   tratar(CANAL.configSalvar, (parcial: unknown) => {

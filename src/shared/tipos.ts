@@ -121,6 +121,18 @@ export interface StatusVoz {
   pct?: number | undefined;
 }
 
+/** Estado do modelo de reconhecimento de fala (Whisper local), no mesmo molde do da voz. */
+export interface StatusFala {
+  estado: 'baixando' | 'carregando' | 'pronta' | 'indisponivel';
+  /** 0 a 100 enquanto baixa. */
+  pct?: number | undefined;
+}
+
+export type ResultadoFala = { ok: true; texto: string; ms: number } | { ok: false; mensagem: string };
+
+/** Permissão do microfone no sistema: 'liberado', 'negado' (o usuário recusou) ou 'indisponivel' (sem microfone/política). */
+export type PermissaoMicrofone = 'liberado' | 'negado' | 'indisponivel';
+
 export interface EstadoApp {
   modoBolinha: boolean;
   sempreNoTopo: boolean;
@@ -157,6 +169,15 @@ export interface ApiIngles {
     parar(): Promise<void>;
     registrarMotor(m: MotorVoz): void;
     aoMudarStatus(cb: (s: StatusVoz) => void): () => void;
+  };
+  fala: {
+    /** `amostras`: PCM float mono a 16 kHz, no máximo uns 12 s. O áudio fica no computador. */
+    reconhecer(amostras: Float32Array): Promise<ResultadoFala>;
+    /** Pede ao main para baixar/carregar o modelo agora e devolve o estado atual. */
+    preparar(): Promise<StatusFala>;
+    /** Pede permissão do microfone ao sistema (só ao clicar no botão do microfone). */
+    pedirMicrofone(): Promise<PermissaoMicrofone>;
+    aoMudarStatus(cb: (s: StatusFala) => void): () => void;
   };
   config: {
     obter(): Promise<ConfigPublica>;

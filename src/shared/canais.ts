@@ -19,6 +19,11 @@ export const CANAL = {
   vozMotor: 'voz:motor',
   vozStatus: 'voz:status',
 
+  falaReconhecer: 'fala:reconhecer',
+  falaPreparar: 'fala:preparar',
+  falaMicrofone: 'fala:microfone',
+  falaStatus: 'fala:status',
+
   configObter: 'config:obter',
   configSalvar: 'config:salvar',
   configSegredo: 'config:segredo',
