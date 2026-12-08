@@ -1,0 +1,125 @@
+/* Repetir em loop (shadowing): botão, faixa de progresso e menu de 3, 5 ou 10 vezes. */
+.rp {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  transition: background-color 0.12s ease, color 0.12s ease, transform 0.12s ease;
+}
+.rp:hover {
+  background: var(--surface-2);
+}
+.rp:active {
+  transform: scale(0.94);
+}
+.rp.on {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.live {
+  flex-wrap: wrap;
+}
+.ex.live,
+.part.live,
+.phrase.live {
+  box-shadow: inset 0 0 0 1px rgba(245, 147, 59, 0.6);
+  border-radius: 12px;
+}
+.part.live,
+.phrase.live {
+  background: var(--surface);
+  padding: 8px 8px 10px 10px;
+}
+.loop {
+  flex: 0 0 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.dots {
+  flex: none;
+  display: flex;
+  gap: 5px;
+}
+.traco {
+  width: 22px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.22);
+  transition: background-color 0.15s ease;
+}
+.loop.muitos .traco {
+  width: 9px;
+}
+.traco.feito {
+  background: var(--ok);
+}
+.traco.atual {
+  background: var(--accent);
+}
+.cnt {
+  flex: none;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.st {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.pare {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 7px 12px;
+  border-radius: 9px;
+  background: var(--surface-2);
+}
+.pare:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+.pare .quad {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: #fff;
+}
+.rep-menu {
+  position: fixed;
+  z-index: 20;
+  min-width: 120px;
+  padding: 6px;
+  border-radius: 12px;
+  background: rgba(28, 28, 32, 0.96);
+  border: 1px solid var(--line);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rep-item {
+  text-align: left;
+  font-size: 13.5px;
+  padding: 7px 10px;
+  border-radius: 7px;
+}
+.rep-item:hover {
+  background: var(--surface);
+}
+.rep-item.on {
+  background: rgba(245, 147, 59, 0.16);
+  color: var(--accent);
+  font-weight: 600;
+}
