@@ -77,6 +77,8 @@ function iniciar(botao: HTMLButtonElement, idAudio: string, texto: string, vezes
   const faixa = criarFaixa(vezes, () => ctrl.parar());
   anfitriao.append(faixa.el);
   anfitriao.classList.add('live');
+  // Item no fim da lista: a faixa com o contador e o "Parar" nasce abaixo da área rolável; traz para a vista.
+  faixa.el.scrollIntoView({ block: 'nearest' });
   botao.classList.add('on');
   botao.setAttribute('aria-pressed', 'true');
 
