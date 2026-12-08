@@ -1,14 +1,21 @@
-import { type IpcMainEvent, type IpcMainInvokeEvent, ipcMain } from 'electron';
+import { type IpcMainEvent, type IpcMainInvokeEvent, clipboard, ipcMain } from 'electron';
 import { z } from 'zod';
 import { CANAL } from '../shared/canais';
-import type { ConfigPublica, ResultadoSegredo } from '../shared/tipos';
+import type { ConfigPublica, ResultadoSegredo, Trecho } from '../shared/tipos';
 import type { ConfigMain } from './config';
 import type { Janelas } from './janelas';
 import type { RepositorioPalavras } from './palavras';
-import { perguntar } from './tutor';
+import { conversar, corrigir, perguntar } from './tutor';
 import type { ServicoVoz } from './voz';
 
 const Texto = z.string().max(2000);
+const TextoLongo = z.string().max(4000);
+const PedidoConversaSchema = z.object({
+  tema: z.string().max(40),
+  historico: z.array(z.object({ papel: z.string().max(20), texto: z.string().max(4000) })).max(200),
+  mensagem: z.string().max(2000),
+});
+const RespostaRevisaoSchema = z.enum(['errei', 'dificil', 'sabia']);
 const NovaPalavraSchema = z.object({
   termo: z.string().max(400),
   traducao: z.string().max(600),
@@ -21,6 +28,7 @@ const PreferenciasSchema = z
     velocidade: z.number().finite(),
     vozKokoro: z.string().max(40),
     fundoSolido: z.boolean(),
+    palavrasAuto: z.boolean(),
   })
   .partial()
   .strict();
@@ -58,10 +66,37 @@ export function registrarIpc({ janelas, config, palavras, voz }: Deps): void {
   tratar(CANAL.chatFechar, () => janelas.fecharChat());
   tratar(CANAL.prefsAbrir, () => janelas.abrirPreferencias());
 
-  tratar(CANAL.tutorPerguntar, (texto: unknown) => perguntar(Texto.parse(texto), config));
+  /** Salvamento automático: o que o Claude explicou entra nas Palavras, sem duplicar, se a preferência estiver ligada. */
+  const guardarTrechos = (fraseOrigem: string, trechos: readonly Trecho[]): void => {
+    if (!config.palavrasAuto || trechos.length === 0) return;
+    palavras.salvarLote(
+      fraseOrigem,
+      trechos.map((t) => ({ termo: t.en, traducao: t.pt })),
+    );
+  };
+
+  tratar(CANAL.tutorPerguntar, async (texto: unknown) => {
+    const r = await perguntar(Texto.parse(texto), config);
+    if (r.ok) guardarTrechos(r.resposta.frase_en, r.resposta.trechos);
+    return r;
+  });
+  tratar(CANAL.tutorConversar, async (pedido: unknown) => {
+    const dado = PedidoConversaSchema.parse(pedido);
+    const r = await conversar(dado, config);
+    // A origem da palavra é o que a pessoa escreveu ("como eu digo...?"), que é o que ela vai reconhecer.
+    if (r.ok && r.resposta.ajuda) guardarTrechos(dado.mensagem.trim() || r.resposta.ajuda.frase_en, r.resposta.ajuda.trechos);
+    return r;
+  });
+  tratar(CANAL.tutorCorrigir, (texto: unknown) => corrigir(TextoLongo.parse(texto), config));
+  tratar(CANAL.copiar, (texto: unknown) => {
+    clipboard.writeText(TextoLongo.parse(texto));
+  });
 
   tratar(CANAL.palavrasListar, () => palavras.listar());
   tratar(CANAL.palavrasSalvar, (nova: unknown) => palavras.salvar(NovaPalavraSchema.parse(nova)));
+  tratar(CANAL.palavrasRevisar, (id: unknown, resposta: unknown) =>
+    palavras.revisar(z.string().max(100).parse(id), RespostaRevisaoSchema.parse(resposta)),
+  );
   tratar(CANAL.palavrasRemover, (id: unknown) => {
     palavras.remover(z.string().max(100).parse(id));
   });

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { RespostaTutor } from '../../shared/tipos';
+import type { RespostaTutor, Trecho as TrechoTipo } from '../../shared/tipos';
 
 /** Limite de caracteres da entrada do usuário (frase ou pergunta curta). */
 export const LIMITE_ENTRADA = 500;
@@ -8,17 +8,19 @@ export const LIMITE_ENTRADA = 500;
  * Esquema enviado à API (saída estruturada). Fica simples de propósito: restrições de
  * tamanho não entram aqui, ficam na validação local logo abaixo.
  */
+export const TrechoApi = z.object({
+  en: z.string(),
+  pt: z.string(),
+  nota: z.string().optional(),
+  silaba_forte: z.string().optional(),
+  dica_br: z.string().optional(),
+});
+
 export const EsquemaSaidaApi = z.object({
   entrada_idioma: z.enum(['en', 'pt']),
   frase_en: z.string(),
   traducao_pt: z.string(),
-  trechos: z.array(
-    z.object({
-      en: z.string(),
-      pt: z.string(),
-      nota: z.string().optional(),
-    }),
-  ),
+  trechos: z.array(TrechoApi),
   exemplos: z.array(
     z.object({
       en: z.string(),
@@ -29,17 +31,36 @@ export const EsquemaSaidaApi = z.object({
 
 const texto = z.string().transform((s) => s.replace(/\s+/g, ' ').trim()).pipe(z.string().min(1).max(600));
 
-const Trecho = z.object({
-  en: texto,
-  pt: texto,
-  nota: z
+/** Texto opcional: junta espaços, corta no limite e vira `undefined` se ficar vazio. */
+const opcional = (max: number) =>
+  z
     .string()
     .optional()
     .transform((s) => {
       const limpo = s?.replace(/\s+/g, ' ').trim();
-      return limpo ? limpo.slice(0, 300) : undefined;
-    }),
+      return limpo ? limpo.slice(0, max) : undefined;
+    });
+
+export const Trecho = z.object({
+  en: texto,
+  pt: texto,
+  nota: opcional(300),
+  silaba_forte: opcional(80),
+  dica_br: opcional(200),
 });
+
+/** Só leva os campos opcionais que existem (nada de chave com `undefined`). */
+export function trechoLimpo(t: z.infer<typeof Trecho>): TrechoTipo {
+  return {
+    en: t.en,
+    pt: t.pt,
+    ...(t.nota ? { nota: t.nota } : {}),
+    ...(t.silaba_forte ? { silaba_forte: t.silaba_forte } : {}),
+    ...(t.dica_br ? { dica_br: t.dica_br } : {}),
+  };
+}
+
+export { texto as textoValidado };
 
 const Exemplo = z.object({ en: texto, pt: texto });
 
@@ -85,10 +106,7 @@ export function validarResposta(bruto: unknown): RespostaTutor | null {
     entrada_idioma: v.entrada_idioma,
     frase_en: v.frase_en,
     traducao_pt: v.traducao_pt,
-    trechos: removerTrechoIgualAFrase(
-      v.trechos.map((t) => (t.nota ? { en: t.en, pt: t.pt, nota: t.nota } : { en: t.en, pt: t.pt })),
-      v.frase_en,
-    ).slice(0, MAX_TRECHOS),
+    trechos: removerTrechoIgualAFrase(v.trechos.map(trechoLimpo), v.frase_en).slice(0, MAX_TRECHOS),
     exemplos: v.exemplos.slice(0, MAX_EXEMPLOS),
   };
 }

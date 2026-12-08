@@ -7,10 +7,13 @@ export const CANAL = {
   prefsAbrir: 'prefs:abrir',
 
   tutorPerguntar: 'tutor:perguntar',
+  tutorConversar: 'tutor:conversar',
+  tutorCorrigir: 'tutor:corrigir',
 
   palavrasListar: 'palavras:listar',
   palavrasSalvar: 'palavras:salvar',
   palavrasRemover: 'palavras:remover',
+  palavrasRevisar: 'palavras:revisar',
   palavrasMudou: 'palavras:mudou',
 
   vozFalar: 'voz:falar',
@@ -24,6 +27,8 @@ export const CANAL = {
   configSegredo: 'config:segredo',
   configRemoverSegredo: 'config:remover-segredo',
   configMudou: 'config:mudou',
+
+  copiar: 'copiar:texto',
 
   orbeClicar: 'orbe:clicar',
   orbeArrastar: 'orbe:arrastar',

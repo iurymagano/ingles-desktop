@@ -9,6 +9,10 @@ export interface Trecho {
   en: string;
   pt: string;
   nota?: string | undefined;
+  /** O trecho com as sílabas separadas por hífen e a sílaba forte em maiúsculas (ex.: "re-SPOND"). */
+  silaba_forte?: string | undefined;
+  /** Dica curta, em pt-BR, para um brasileiro (th, -ed, vogais, h aspirado...). Só quando ajuda de verdade. */
+  dica_br?: string | undefined;
 }
 
 export interface Exemplo {
@@ -44,7 +48,60 @@ export interface ErroTutor {
   tentarDeNovo: boolean;
 }
 
-export type ResultadoTutor = { ok: true; resposta: RespostaTutor } | { ok: false; erro: ErroTutor };
+export type Resultado<T> = { ok: true; resposta: T } | { ok: false; erro: ErroTutor };
+
+export type ResultadoTutor = Resultado<RespostaTutor>;
+
+// ---- Conversa ----
+
+export type Tema = 'livre' | 'restaurante' | 'trabalho' | 'viagem';
+
+export interface MensagemConversa {
+  papel: 'aluno' | 'parceiro';
+  texto: string;
+}
+
+/** `mensagem` vazia pede ao parceiro que abra a conversa. `historico` vem sem a mensagem nova. */
+export interface PedidoConversa {
+  tema: Tema;
+  historico: MensagemConversa[];
+  mensagem: string;
+}
+
+export interface CorrecaoConversa {
+  frase_en: string;
+  porque_pt: string;
+}
+
+export interface AjudaConversa {
+  frase_en: string;
+  traducao_pt: string;
+  trechos: Trecho[];
+}
+
+export interface RespostaConversa {
+  parceiro_en: string;
+  parceiro_pt: string;
+  correcao?: CorrecaoConversa | undefined;
+  ajuda?: AjudaConversa | undefined;
+}
+
+export type ResultadoConversa = Resultado<RespostaConversa>;
+
+// ---- Corrigir meu texto ----
+
+export interface MudancaTexto {
+  antes: string;
+  depois: string;
+  porque_pt: string;
+}
+
+export interface RespostaCorrecao {
+  texto_corrigido: string;
+  mudancas: MudancaTexto[];
+}
+
+export type ResultadoCorrecao = Resultado<RespostaCorrecao>;
 
 export type PreferenciaVoz = 'auto' | 'kokoro' | 'fish' | 'sistema';
 
@@ -64,6 +121,8 @@ export interface ConfigPublica {
   velocidade: number;
   vozKokoro: string;
   fundoSolido: boolean;
+  /** Todo trecho explicado entra sozinho em Palavras. */
+  palavrasAuto: boolean;
   chaveClaude: 'configurada' | 'nao-configurada';
   chaveClaudeOrigem: OrigemChave;
   fishChave: 'configurada' | 'nao-configurada';
@@ -84,7 +143,20 @@ export interface PreferenciasEditaveis {
   velocidade: number;
   vozKokoro: string;
   fundoSolido: boolean;
+  palavrasAuto: boolean;
 }
+
+/** Agenda da revisão espaçada de uma palavra. Datas são dias locais, "AAAA-MM-DD". */
+export interface DadosRevisao {
+  /** A palavra volta à revisão a partir deste dia. */
+  proxima: string;
+  /** Quantas vezes seguidas a pessoa acertou (0 = nova ou errou); escolhe o próximo intervalo. */
+  nivel: number;
+  ultimaData?: string | undefined;
+  ultimaResposta?: RespostaRevisao | undefined;
+}
+
+export type RespostaRevisao = 'errei' | 'dificil' | 'sabia';
 
 export interface ItemPalavra {
   id: string;
@@ -93,6 +165,7 @@ export interface ItemPalavra {
   fraseOrigem: string;
   /** ISO 8601 */
   criadoEm: string;
+  revisao: DadosRevisao;
 }
 
 export interface NovaPalavra {
@@ -141,11 +214,15 @@ export interface ApiIngles {
   };
   tutor: {
     perguntar(texto: string): Promise<ResultadoTutor>;
+    conversar(pedido: PedidoConversa): Promise<ResultadoConversa>;
+    corrigir(texto: string): Promise<ResultadoCorrecao>;
   };
   palavras: {
     listar(): Promise<ItemPalavra[]>;
     salvar(p: NovaPalavra): Promise<ResultadoSalvar>;
     remover(id: string): Promise<void>;
+    /** Registra a resposta da revisão e devolve a palavra com a nova agenda. */
+    revisar(id: string, resposta: RespostaRevisao): Promise<ItemPalavra | null>;
     aoMudar(cb: (itens: ItemPalavra[]) => void): () => void;
   };
   voz: {
@@ -162,6 +239,8 @@ export interface ApiIngles {
     removerSegredo(campo: CampoSegredo): Promise<ConfigPublica>;
     aoMudar(cb: (c: ConfigPublica) => void): () => void;
   };
+  /** Copia um texto para a área de transferência (feito no processo principal). */
+  copiar(texto: string): Promise<void>;
   orbe: {
     clicar(): void;
     arrastar(dx: number, dy: number): void;

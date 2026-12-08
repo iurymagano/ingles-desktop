@@ -8,65 +8,66 @@ import { h } from '../comum/dom';
 import { icone } from '../comum/icones';
 import { estado } from '../comum/estado';
 import { criarAbaChat } from './aba-chat';
+import { criarAbaConversa } from './aba-conversa';
 import { criarAbaPalavras } from './aba-palavras';
 import { palavras } from './palavras-store';
+import { prefs } from './prefs-store';
 
-type Aba = 'chat' | 'palavras';
+type Aba = 'chat' | 'conversa' | 'palavras';
+const ORDEM: readonly Aba[] = ['chat', 'conversa', 'palavras'];
 
 async function iniciar(): Promise<void> {
   const raiz = document.getElementById('app');
   if (!raiz) return;
 
   const abaChat = criarAbaChat();
+  const abaConversa = criarAbaConversa();
   const abaPalavras = criarAbaPalavras();
 
-  // ---- cabeçalho: marca, abas, interruptor da bolinha e fechar (área arrastável) ----
-  const tabChat = h('button', { class: 'tab on', type: 'button', role: 'tab', id: 'tab-chat', 'aria-selected': 'true', 'aria-controls': 'aba-chat' }, 'Chat');
-  const tabPalavras = h('button', { class: 'tab', type: 'button', role: 'tab', id: 'tab-palavras', 'aria-selected': 'false', 'aria-controls': 'aba-palavras', tabindex: '-1' }, 'Palavras');
-  const abas = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Seções' }, tabChat, tabPalavras);
-  const bolinha = h(
-    'button',
-    { class: 'tog', type: 'button', role: 'switch', 'aria-checked': 'false', 'aria-label': 'Modo bolinha', title: 'Modo bolinha: esconde o chat e deixa só uma bolinha na tela' },
-    h('span', null, 'Bolinha'),
-    h('span', { class: 'sw-ui' }),
-  );
+  // ---- cabeçalho: marca, abas, minimizar para a bolinha e fechar (área arrastável) ----
+  const rotulos: Record<Aba, string> = { chat: 'Chat', conversa: 'Conversa', palavras: 'Palavras' };
+  const tabs = Object.fromEntries(
+    ORDEM.map((aba) => [
+      aba,
+      h('button', { class: 'tab', type: 'button', role: 'tab', id: `tab-${aba}`, 'aria-selected': 'false', 'aria-controls': `aba-${aba}`, tabindex: '-1' }, rotulos[aba]),
+    ]),
+  ) as Record<Aba, HTMLButtonElement>;
+  const abas = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Seções' }, ...ORDEM.map((aba) => tabs[aba]));
+  const minimizar = h('button', { class: 'x', type: 'button', 'aria-label': 'Minimizar para a bolinha', title: 'Minimizar para a bolinha' }, icone('min'));
   const fechar = h('button', { class: 'x', type: 'button', 'aria-label': 'Fechar', title: 'Fechar (Esc)' }, icone('x'));
-  const cab = h('header', { class: 'cab' }, h('div', { class: 'grip' }), abas, h('div', { class: 'espaco' }), bolinha, fechar);
+  const cab = h('header', { class: 'cab' }, h('div', { class: 'grip' }), abas, h('div', { class: 'espaco' }), minimizar, fechar);
 
   const rodape = h('div', { class: 'rodape', role: 'status', 'aria-live': 'off' });
-  const janela = h('div', { class: 'janela' }, cab, abaChat.el, abaPalavras.el, rodape);
+  const janela = h('div', { class: 'janela' }, cab, abaChat.el, abaConversa.el, abaPalavras.el, rodape);
   raiz.append(janela);
 
+  let atual: Aba = 'chat';
   function irPara(aba: Aba): void {
-    const chat = aba === 'chat';
-    tabChat.classList.toggle('on', chat);
-    tabPalavras.classList.toggle('on', !chat);
-    tabChat.setAttribute('aria-selected', String(chat));
-    tabPalavras.setAttribute('aria-selected', String(!chat));
-    tabChat.tabIndex = chat ? 0 : -1;
-    tabPalavras.tabIndex = chat ? -1 : 0;
-    abaChat.el.hidden = !chat;
-    if (chat) {
-      abaPalavras.desativar();
-      abaChat.focar();
-    } else {
-      abaPalavras.ativar();
+    atual = aba;
+    for (const a of ORDEM) {
+      const ativa = a === aba;
+      tabs[a].classList.toggle('on', ativa);
+      tabs[a].setAttribute('aria-selected', String(ativa));
+      tabs[a].tabIndex = ativa ? 0 : -1;
     }
+    abaChat.el.hidden = aba !== 'chat';
+    abaConversa.el.hidden = aba !== 'conversa';
+    if (aba === 'palavras') abaPalavras.ativar();
+    else abaPalavras.desativar();
+    if (aba === 'chat') abaChat.focar();
+    if (aba === 'conversa') abaConversa.focar();
   }
-  tabChat.addEventListener('click', () => irPara('chat'));
-  tabPalavras.addEventListener('click', () => irPara('palavras'));
+  for (const aba of ORDEM) tabs[aba].addEventListener('click', () => irPara(aba));
   abas.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-      const paraPalavras = tabChat.classList.contains('on');
-      irPara(paraPalavras ? 'palavras' : 'chat');
-      (paraPalavras ? tabPalavras : tabChat).focus();
+      const passo = e.key === 'ArrowRight' ? 1 : -1;
+      const proxima = ORDEM[(ORDEM.indexOf(atual) + passo + ORDEM.length) % ORDEM.length] ?? 'chat';
+      irPara(proxima);
+      tabs[proxima].focus();
     }
   });
 
-  bolinha.addEventListener('click', () => {
-    const ligar = bolinha.getAttribute('aria-checked') !== 'true';
-    void api.estado.definirBolinha(ligar);
-  });
+  minimizar.addEventListener('click', () => void api.estado.definirBolinha(true));
   fechar.addEventListener('click', () => void api.estado.fecharChat());
 
   // Atalhos dentro da janela: Esc fecha, Cmd/Ctrl+vírgula abre as Preferências.
@@ -79,7 +80,8 @@ async function iniciar(): Promise<void> {
     }
   });
   window.addEventListener('focus', () => {
-    if (!abaChat.el.hidden) abaChat.focar();
+    if (atual === 'chat') abaChat.focar();
+    else if (atual === 'conversa') abaConversa.focar();
   });
 
   // ---- etiqueta discreta de voz ----
@@ -98,10 +100,7 @@ async function iniciar(): Promise<void> {
     rodape.textContent = textoEtiquetaVoz(null, config.ultimoMotorVoz) ?? '';
   }
 
-  estado.aoMudar((e) => {
-    bolinha.setAttribute('aria-checked', String(e.modoBolinha));
-  });
-  await Promise.all([estado.iniciar(), palavras.iniciar()]);
+  await Promise.all([estado.iniciar(), palavras.iniciar(), prefs.iniciar()]);
   irPara('chat');
 }
 

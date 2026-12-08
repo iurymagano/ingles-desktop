@@ -20,11 +20,14 @@ const api: ApiIngles = {
   },
   tutor: {
     perguntar: (texto) => ipcRenderer.invoke(CANAL.tutorPerguntar, texto),
+    conversar: (pedido) => ipcRenderer.invoke(CANAL.tutorConversar, pedido),
+    corrigir: (texto) => ipcRenderer.invoke(CANAL.tutorCorrigir, texto),
   },
   palavras: {
     listar: () => ipcRenderer.invoke(CANAL.palavrasListar),
     salvar: (p) => ipcRenderer.invoke(CANAL.palavrasSalvar, p),
     remover: (id) => ipcRenderer.invoke(CANAL.palavrasRemover, id),
+    revisar: (id, resposta) => ipcRenderer.invoke(CANAL.palavrasRevisar, id, resposta),
     aoMudar: (cb) => assinar(CANAL.palavrasMudou, cb),
   },
   voz: {
@@ -41,6 +44,7 @@ const api: ApiIngles = {
     removerSegredo: (campo) => ipcRenderer.invoke(CANAL.configRemoverSegredo, campo),
     aoMudar: (cb) => assinar(CANAL.configMudou, cb),
   },
+  copiar: (texto) => ipcRenderer.invoke(CANAL.copiar, texto),
   orbe: {
     clicar: () => ipcRenderer.send(CANAL.orbeClicar),
     arrastar: (dx, dy) => ipcRenderer.send(CANAL.orbeArrastar, dx, dy),

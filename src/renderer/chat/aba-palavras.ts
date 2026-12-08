@@ -1,4 +1,5 @@
 import { dataCurta } from '../../shared/rotulos';
+import { criadaHoje, dataLocal, proximaRevisao, textoProximaRevisao, vencidasHoje } from '../../shared/revisao';
 import { filtrarPalavras } from '../../shared/texto';
 import type { ItemPalavra } from '../../shared/tipos';
 import { api } from '../comum/api';
@@ -8,6 +9,8 @@ import { botaoAudio } from '../comum/botao-audio';
 import { h } from '../comum/dom';
 import { icone, trocarIcone } from '../comum/icones';
 import { palavras } from './palavras-store';
+import { prefs } from './prefs-store';
+import { criarRevisao } from './revisao-ui';
 
 const PAUSA_ENTRE_PALAVRAS_MS = 250;
 
@@ -38,7 +41,25 @@ export function criarAbaPalavras(): AbaPalavras {
   const barra = h('div', { class: 'bar' }, contador, todas);
   const lista = h('div', { class: 'list', role: 'list', 'aria-label': 'Palavras salvas' });
   const nada = h('div', { class: 'empty2', hidden: true });
-  const el = h('section', { class: 'aba', id: 'aba-palavras', role: 'tabpanel', 'aria-label': 'Palavras', hidden: true }, buscaBox, barra, lista, nada);
+  const notaAuto = h('p', { class: 'auto-nota' }, icone('okc'), h('span', null, 'Salva automaticamente cada trecho explicado'));
+  const faixa = h('div', { class: 'rev-faixa', hidden: true });
+  const conteudo = h('div', { class: 'pal-lista' }, notaAuto, faixa, buscaBox, barra, lista, nada);
+  const revisao = criarRevisao(() => sairDaRevisao());
+  revisao.el.hidden = true;
+  const el = h('section', { class: 'aba', id: 'aba-palavras', role: 'tabpanel', 'aria-label': 'Palavras', hidden: true }, conteudo, revisao.el);
+
+  function comecarRevisao(ids: readonly string[]): void {
+    if (lendoTodas) void alternarTodas();
+    conteudo.hidden = true;
+    revisao.el.hidden = false;
+    revisao.iniciar(ids);
+    revisao.el.querySelector<HTMLElement>('button')?.focus();
+  }
+  function sairDaRevisao(): void {
+    revisao.el.hidden = true;
+    conteudo.hidden = false;
+    desenhar();
+  }
 
   busca.addEventListener('input', () => {
     consulta = busca.value;
@@ -51,9 +72,11 @@ export function criarAbaPalavras(): AbaPalavras {
 
   function linha(item: ItemPalavra): HTMLElement {
     const data = dataCurta(item.criadoEm);
+    const nova = criadaHoje(item.criadoEm, dataLocal(new Date()));
     return h(
       'div',
-      { class: 'w', role: 'listitem', 'data-id': item.id, title: data ? `Salva em ${data}` : null },
+      { class: nova ? 'w nova' : 'w', role: 'listitem', 'data-id': item.id, title: data ? `Salva em ${data}` : null },
+      nova ? h('span', { class: 'ponto-novo', role: 'img', 'aria-label': 'Nova de hoje' }) : null,
       h(
         'div',
         { class: 't' },
@@ -64,7 +87,7 @@ export function criarAbaPalavras(): AbaPalavras {
           'div',
           { class: 'fonte' },
           h('span', { class: 'fonte-frase', lang: 'en' }, item.fraseOrigem),
-          data ? h('span', { class: 'fonte-data' }, data) : null,
+          nova ? h('span', { class: 'fonte-data hoje' }, 'hoje') : data ? h('span', { class: 'fonte-data' }, data) : null,
         ),
       ),
       h(
@@ -103,8 +126,13 @@ export function criarAbaPalavras(): AbaPalavras {
     todas.classList.toggle('off', itens.length === 0);
 
     const n = itens.length;
-    contador.textContent =
+    const dia = dataLocal(new Date());
+    const novasHoje = todasAsPalavras.filter((p) => criadaHoje(p.criadoEm, dia)).length;
+    const base =
       consulta.trim() && !vazio ? `${n} de ${todasAsPalavras.length} ${todasAsPalavras.length === 1 ? 'palavra' : 'palavras'}` : `${n} ${n === 1 ? 'palavra' : 'palavras'}`;
+    contador.textContent = novasHoje > 0 && !consulta.trim() ? `${base} · ${novasHoje} ${novasHoje === 1 ? 'nova' : 'novas'} hoje` : base;
+    notaAuto.hidden = !prefs.palavrasAuto;
+    desenharFaixa(dia);
 
     lista.replaceChildren(...itens.map(linha));
     lista.hidden = itens.length === 0;
@@ -113,7 +141,13 @@ export function criarAbaPalavras(): AbaPalavras {
       nada.replaceChildren(
         h('div', { class: 'bmk' }, icone('bm')),
         h('h2', null, 'As palavras que você salvar aparecem aqui'),
-        h('p', null, 'No Chat, toque no marcador ao lado de um trecho ou exemplo para guardá-lo e ouvir quando quiser.'),
+        h(
+          'p',
+          null,
+          prefs.palavrasAuto
+            ? 'Cada trecho explicado no Chat ou na Conversa entra aqui sozinho. Você pode tirar o que não quiser.'
+            : 'No Chat, toque no marcador ao lado de um trecho ou exemplo para guardá-lo e ouvir quando quiser.',
+        ),
       );
     } else if (semResultado) {
       nada.replaceChildren(
@@ -134,6 +168,44 @@ export function criarAbaPalavras(): AbaPalavras {
     }
   }
   palavras.aoMudar(desenhar);
+  prefs.aoMudar(desenhar);
+
+  /** Faixa do topo: quantas palavras vencem hoje e o botão de revisar (ou quando volta a ter). */
+  function desenharFaixa(dia: string): void {
+    const devidas = vencidasHoje(palavras.itens, dia);
+    faixa.hidden = palavras.itens.length === 0;
+    faixa.classList.toggle('vazia', devidas.length === 0);
+    if (devidas.length > 0) {
+      const minutos = Math.max(1, Math.round(devidas.length * 0.5));
+      faixa.replaceChildren(
+        h(
+          'div',
+          { class: 'rev-faixa-t' },
+          h('b', null, `${devidas.length} ${devidas.length === 1 ? 'palavra' : 'palavras'} para revisar hoje`),
+          h('span', null, `cerca de ${minutos} ${minutos === 1 ? 'minuto' : 'minutos'}`),
+        ),
+        h(
+          'button',
+          {
+            class: 'rev-botao',
+            type: 'button',
+            onclick: () =>
+              comecarRevisao(
+                [...devidas]
+                  .sort((a, b) => a.revisao.proxima.localeCompare(b.revisao.proxima) || a.criadoEm.localeCompare(b.criadoEm))
+                  .map((p) => p.id),
+              ),
+          },
+          `Revisar (${devidas.length})`,
+        ),
+      );
+    } else {
+      const prox = proximaRevisao(palavras.itens, dia);
+      faixa.replaceChildren(
+        h('div', { class: 'rev-faixa-t' }, h('b', null, 'Nada para revisar hoje'), prox ? h('span', null, `Próxima revisão: ${textoProximaRevisao(prox.dias)}`) : null),
+      );
+    }
+  }
 
   function mostrarBotaoTodas(lendo: boolean): void {
     trocarIcone(iconeTodas, lendo ? 'stop' : 'play');
@@ -173,7 +245,8 @@ export function criarAbaPalavras(): AbaPalavras {
     el,
     ativar: () => {
       el.hidden = false;
-      desenhar();
+      // Voltar à aba com a revisão aberta continua de onde parou; senão, mostra a lista.
+      if (revisao.el.hidden) desenhar();
     },
     desativar: () => {
       el.hidden = true;

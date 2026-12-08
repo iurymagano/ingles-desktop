@@ -47,7 +47,7 @@ test('envia uma frase e mostra frase em inglês, tradução, trechos e exemplos'
   await expect(s.chat.locator('.tr')).toContainText('Se alguém diz');
   await expect(s.chat.locator('.sec', { hasText: 'Por trechos' })).toBeVisible();
   await expect(s.chat.locator('.part')).toHaveCount(4);
-  await expect(s.chat.getByText('= Alguém')).toBeVisible();
+  await expect(s.chat.locator('.ans').getByText('= Alguém')).toBeVisible();
   await expect(s.chat.locator('.sec', { hasText: 'Exemplos' })).toBeVisible();
   await expect(s.chat.locator('.ex')).toHaveCount(2);
   await expect(s.chat.getByText('Glad to hear it! What happened?')).toBeVisible();
@@ -75,14 +75,15 @@ test('salva um trecho, vê em Palavras, o marcador acende e remove', async () =>
   await s.chat.getByRole('button', { name: /Nice to meet you/ }).click();
   await expect(s.chat.locator('.part')).toHaveCount(2);
 
-  const marcador = s.chat.getByRole('button', { name: 'Salvar nas palavras: to meet you', exact: true });
-  await expect(marcador).toHaveAttribute('aria-pressed', 'false');
-  await marcador.click();
-  await expect(s.chat.getByRole('button', { name: 'Tirar das palavras salvas: to meet you', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  // O trecho explicado já entra sozinho nas palavras: o marcador chega aceso.
+  const marcador = s.chat.getByRole('button', { name: 'Tirar das palavras salvas: to meet you', exact: true });
+  await expect(marcador).toHaveAttribute('aria-pressed', 'true');
 
   await s.chat.getByRole('tab', { name: 'Palavras' }).click();
-  await expect(s.chat.getByRole('status').filter({ hasText: '1 palavra' })).toBeVisible();
-  const linha = s.chat.locator('.w');
+  // "Nice to meet you" tem dois trechos, e os dois entraram.
+  await expect(s.chat.getByRole('status').filter({ hasText: '2 palavras' })).toBeVisible();
+  await expect(s.chat.locator('.w')).toHaveCount(2);
+  const linha = s.chat.locator('.w').filter({ has: s.chat.locator('b', { hasText: /^to meet you$/ }) });
   await expect(linha).toHaveCount(1);
   await expect(linha.locator('b')).toHaveText('to meet you');
   await expect(linha.locator('em')).toHaveText('= em conhecer você');
@@ -90,24 +91,26 @@ test('salva um trecho, vê em Palavras, o marcador acende e remove', async () =>
 
   // Gravou em disco, no arquivo do app.
   const arquivo = lerJsonDe(s.dados, 'palavras.json') as { itens: Array<{ termo: string; criadoEm: string }> };
-  expect(arquivo.itens).toHaveLength(1);
-  expect(arquivo.itens[0]?.termo).toBe('to meet you');
-  expect(Number.isNaN(Date.parse(arquivo.itens[0]?.criadoEm ?? ''))).toBe(false);
+  expect(arquivo.itens.map((i) => i.termo).sort()).toEqual(['Nice', 'to meet you']);
+  expect(arquivo.itens.every((i) => !Number.isNaN(Date.parse(i.criadoEm)))).toBe(true);
 
   await linha.hover();
   await s.chat.getByRole('button', { name: 'Remover: to meet you' }).click();
-  await expect(s.chat.locator('.w')).toHaveCount(0);
-  await expect(s.chat.getByRole('heading', { name: 'As palavras que você salvar aparecem aqui' })).toBeVisible();
-  expect((lerJsonDe(s.dados, 'palavras.json') as { itens: unknown[] }).itens).toHaveLength(0);
+  await expect(s.chat.locator('.w')).toHaveCount(1);
+  expect((lerJsonDe(s.dados, 'palavras.json') as { itens: unknown[] }).itens).toHaveLength(1);
 
-  // De volta ao Chat, o marcador voltou a ficar apagado.
+  // De volta ao Chat, o marcador está apagado; tocar nele põe a palavra de volta.
   await s.chat.getByRole('tab', { name: 'Chat' }).click();
-  await expect(s.chat.getByRole('button', { name: 'Salvar nas palavras: to meet you', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  const apagado = s.chat.getByRole('button', { name: 'Salvar nas palavras: to meet you', exact: true });
+  await expect(apagado).toHaveAttribute('aria-pressed', 'false');
+  await apagado.click();
+  await expect(s.chat.getByRole('button', { name: 'Tirar das palavras salvas: to meet you', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await s.chat.getByRole('tab', { name: 'Palavras' }).click();
+  await expect(s.chat.locator('.w')).toHaveCount(2);
 });
 
 test('não duplica: a mesma palavra em outra resposta já aparece salva', async () => {
   await s.chat.getByRole('button', { name: /Nice to meet you/ }).click();
-  await s.chat.getByRole('button', { name: 'Salvar nas palavras: to meet you', exact: true }).click();
   await expect(s.chat.getByRole('button', { name: 'Tirar das palavras salvas: to meet you', exact: true })).toBeVisible();
 
   const caixa = s.chat.getByLabel('Frase para traduzir e explicar');
@@ -118,13 +121,12 @@ test('não duplica: a mesma palavra em outra resposta já aparece salva', async 
   await expect(s.chat.getByRole('button', { name: 'Tirar das palavras salvas: to meet you', exact: true })).toHaveCount(2);
 
   await s.chat.getByRole('tab', { name: 'Palavras' }).click();
-  await expect(s.chat.locator('.w')).toHaveCount(1);
+  await expect(s.chat.locator('.w')).toHaveCount(2);
 });
 
 test('busca nas palavras salvas e "Ouvir todas" toca a lista e volta ao normal', async () => {
   await s.chat.getByRole('button', { name: /Nice to meet you/ }).click();
-  await s.chat.getByRole('button', { name: 'Salvar nas palavras: Nice', exact: true }).click();
-  await s.chat.getByRole('button', { name: 'Salvar nas palavras: to meet you', exact: true }).click();
+  await expect(s.chat.getByRole('button', { name: 'Tirar das palavras salvas: Nice', exact: true })).toBeVisible();
   await s.chat.getByRole('tab', { name: 'Palavras' }).click();
   await expect(s.chat.locator('.w')).toHaveCount(2);
 

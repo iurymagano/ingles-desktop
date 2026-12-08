@@ -1,12 +1,13 @@
-import { chaveDoTermo } from '../../shared/texto';
-import { erroPedePreferencias } from '../../shared/rotulos';
-import type { ErroTutor, RespostaTutor } from '../../shared/tipos';
+import { segmentarCorrecao } from '../../shared/correcao';
+import type { ErroTutor, RespostaCorrecao, RespostaTutor } from '../../shared/tipos';
 import { api } from '../comum/api';
 import { avisar } from '../comum/aviso';
 import { botaoAudio } from '../comum/botao-audio';
 import { h } from '../comum/dom';
 import { icone } from '../comum/icones';
-import { palavras } from './palavras-store';
+import { ERRO_DESCONHECIDO, blocoErro, pensando } from './erro';
+import { botaoMarcador } from './marcador';
+import { linhaTrecho } from './trecho';
 
 const SUGESTOES: ReadonlyArray<{ texto: string; idioma: string }> = [
   { texto: 'Nice to meet you', idioma: 'inglês' },
@@ -15,13 +16,17 @@ const SUGESTOES: ReadonlyArray<{ texto: string; idioma: string }> = [
 ];
 
 const LIMITE_ENTRADA = 500;
+const LIMITE_CORRECAO = 1000;
+type Modo = 'explicar' | 'corrigir';
 const ALTURA_MAX_CAIXA = 120;
 
 interface Conversa {
   n: number;
+  tipo: Modo;
   entrada: string;
   estado: 'carregando' | 'ok' | 'erro';
   resposta?: RespostaTutor;
+  correcao?: RespostaCorrecao;
   erro?: ErroTutor;
   bolha: HTMLElement;
   resp: HTMLElement;
@@ -36,6 +41,7 @@ export function criarAbaChat(): AbaChat {
   const conversas: Conversa[] = [];
   let proximo = 1;
   let ocupado = false;
+  let modo: Modo = 'explicar';
 
   const feed = h('div', { class: 'feed', role: 'log', 'aria-live': 'polite', 'aria-label': 'Conversa' });
   const vazio = criarVazio((t) => void enviar(t));
@@ -54,8 +60,31 @@ export function criarAbaChat(): AbaChat {
     icone('send'),
   );
   const form = h('form', { class: 'box', autocomplete: 'off' }, caixa, enviarBtn);
-  const el = h('section', { class: 'aba', id: 'aba-chat', role: 'tabpanel', 'aria-label': 'Chat' }, vazio, feed, form);
+  const botaoModo = (rotulo: string, valor: Modo) =>
+    h('button', { class: 'tab', type: 'button', role: 'radio', 'data-modo': valor, onclick: () => definirModo(valor) }, rotulo);
+  const chipExplicar = botaoModo('Explicar', 'explicar');
+  const chipCorrigir = botaoModo('Corrigir texto', 'corrigir');
+  const chips = h('div', { class: 'modo' }, h('div', { class: 'tabs', role: 'radiogroup', 'aria-label': 'O que fazer com o texto' }, chipExplicar, chipCorrigir));
+  const el = h('section', { class: 'aba', id: 'aba-chat', role: 'tabpanel', 'aria-label': 'Chat' }, vazio, feed, chips, form);
   feed.hidden = true;
+
+  function definirModo(novo: Modo): void {
+    modo = novo;
+    const corrigir = novo === 'corrigir';
+    for (const [chip, ativo] of [
+      [chipExplicar, !corrigir],
+      [chipCorrigir, corrigir],
+    ] as const) {
+      chip.classList.toggle('on', ativo);
+      chip.setAttribute('aria-checked', String(ativo));
+    }
+    caixa.setAttribute('maxlength', String(corrigir ? LIMITE_CORRECAO : LIMITE_ENTRADA));
+    caixa.setAttribute('placeholder', corrigir ? 'Cole aqui o texto em inglês para corrigir' : 'Digite uma frase em inglês ou português');
+    caixa.setAttribute('aria-label', corrigir ? 'Texto para corrigir' : 'Frase para traduzir e explicar');
+    ajustarAltura();
+    caixa.focus();
+  }
+  definirModo('explicar');
 
   function atualizarEnvio(): void {
     enviarBtn.disabled = ocupado || caixa.value.trim().length === 0;
@@ -83,7 +112,9 @@ export function criarAbaChat(): AbaChat {
   });
 
   async function enviar(textoBruto: string): Promise<void> {
-    const texto = textoBruto.replace(/\s+/g, ' ').trim();
+    const tipo = modo;
+    // Para corrigir, as quebras de linha do texto contam; para explicar, é uma frase só.
+    const texto = tipo === 'corrigir' ? textoBruto.replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim() : textoBruto.replace(/\s+/g, ' ').trim();
     if (!texto || ocupado) return;
     caixa.value = '';
     ajustarAltura();
@@ -91,9 +122,9 @@ export function criarAbaChat(): AbaChat {
     feed.hidden = false;
 
     const n = proximo++;
-    const bolha = h('div', { class: 'me' }, texto);
+    const bolha = h('div', { class: tipo === 'corrigir' ? 'me longo' : 'me' }, texto);
     const resp = h('div', { class: 'resp' });
-    const c: Conversa = { n, entrada: texto, estado: 'carregando', bolha, resp };
+    const c: Conversa = { n, tipo, entrada: texto, estado: 'carregando', bolha, resp };
     conversas.push(c);
     feed.append(bolha, resp);
     await consultar(c);
@@ -106,17 +137,28 @@ export function criarAbaChat(): AbaChat {
     desenhar(c);
     feed.scrollTop = feed.scrollHeight;
     try {
-      const r = await api.tutor.perguntar(c.entrada);
-      if (r.ok) {
-        c.estado = 'ok';
-        c.resposta = r.resposta;
+      if (c.tipo === 'corrigir') {
+        const r = await api.tutor.corrigir(c.entrada);
+        if (r.ok) {
+          c.estado = 'ok';
+          c.correcao = r.resposta;
+        } else {
+          c.estado = 'erro';
+          c.erro = r.erro;
+        }
       } else {
-        c.estado = 'erro';
-        c.erro = r.erro;
+        const r = await api.tutor.perguntar(c.entrada);
+        if (r.ok) {
+          c.estado = 'ok';
+          c.resposta = r.resposta;
+        } else {
+          c.estado = 'erro';
+          c.erro = r.erro;
+        }
       }
     } catch {
       c.estado = 'erro';
-      c.erro = { codigo: 'desconhecido', mensagem: 'Algo deu errado. Tente de novo.', tentarDeNovo: true };
+      c.erro = ERRO_DESCONHECIDO;
     }
     ocupado = false;
     atualizarEnvio();
@@ -128,44 +170,18 @@ export function criarAbaChat(): AbaChat {
 
   function desenhar(c: Conversa): void {
     c.resp.replaceChildren(
-      c.estado === 'carregando' ? carregando() : c.estado === 'erro' && c.erro ? erro(c, c.erro) : resposta(c),
-    );
-    atualizarMarcadores();
-  }
-
-  function carregando(): HTMLElement {
-    return h(
-      'div',
-      { class: 'pensando', role: 'status', 'aria-label': 'Preparando a explicação' },
-      h('span', { class: 'ponto' }),
-      h('span', { class: 'ponto' }),
-      h('span', { class: 'ponto' }),
-      h('span', { class: 'so-leitor' }, 'Preparando a explicação...'),
+      c.estado === 'carregando'
+        ? pensando(c.tipo === 'corrigir' ? 'Corrigindo o texto...' : 'Preparando a explicação...')
+        : c.estado === 'erro' && c.erro
+          ? erro(c, c.erro)
+          : c.tipo === 'corrigir'
+            ? correcao(c)
+            : resposta(c),
     );
   }
 
   function erro(c: Conversa, e: ErroTutor): HTMLElement {
-    const acoes: HTMLElement[] = [];
-    if (erroPedePreferencias(e.codigo)) {
-      acoes.push(
-        h('button', { class: 'btn', type: 'button', onclick: () => void api.estado.abrirPreferencias() }, 'Abrir Preferências'),
-      );
-    }
-    if (e.tentarDeNovo) {
-      acoes.push(
-        h(
-          'button',
-          { class: 'btn primario', type: 'button', onclick: () => void consultar(c) },
-          'Tentar de novo',
-        ),
-      );
-    }
-    return h(
-      'div',
-      { class: 'erro', role: 'alert' },
-      h('div', { class: 'erro-t' }, icone('alerta'), h('span', null, e.mensagem)),
-      acoes.length > 0 ? h('div', { class: 'erro-acoes' }, ...acoes) : null,
-    );
+    return blocoErro(e, () => void consultar(c));
   }
 
   function resposta(c: Conversa): HTMLElement {
@@ -187,26 +203,7 @@ export function criarAbaChat(): AbaChat {
         ? h(
             'div',
             { class: 'parts' },
-            ...r.trechos.map((t, i) =>
-              h(
-                'div',
-                { class: 'part' },
-                h(
-                  'div',
-                  { class: 'part-t' },
-                  h('b', { lang: 'en' }, t.en),
-                  ' ',
-                  h('em', null, `= ${t.pt}`),
-                  t.nota ? h('small', { class: 'nota' }, t.nota) : null,
-                ),
-                h(
-                  'div',
-                  { class: 'acts' },
-                  botaoMarcador(t.en, t.pt, r.frase_en),
-                  botaoAudio(`trecho:${id}:${i}`, t.en, `Ouvir: ${t.en}`),
-                ),
-              ),
-            ),
+            ...r.trechos.map((t, i) => linhaTrecho(t, `trecho:${id}:${i}`, r.frase_en)),
           )
         : null,
       r.exemplos.length > 0 ? h('div', { class: 'sec' }, 'Exemplos') : null,
@@ -226,47 +223,51 @@ export function criarAbaChat(): AbaChat {
     );
   }
 
-  function botaoMarcador(termo: string, traducao: string, fraseOrigem: string): HTMLButtonElement {
-    const b = h(
-      'button',
-      {
-        class: 'sv',
-        type: 'button',
-        'data-chave': chaveDoTermo(termo),
-        'data-termo': termo,
-        onclick: () => void alternarMarcador(termo, traducao, fraseOrigem),
-      },
-      icone('bm'),
+  function correcao(c: Conversa): HTMLElement {
+    const r = c.correcao;
+    if (!r) return h('div');
+    const igual = r.mudancas.length === 0;
+    const rotuloCopiar = h('span', null, 'Copiar texto corrigido');
+    const copiar = h('button', { class: 'copiar', type: 'button' }, icone('copiar'), rotuloCopiar);
+    copiar.addEventListener('click', () => {
+      void api
+        .copiar(r.texto_corrigido)
+        .then(() => {
+          copiar.classList.add('feito');
+          rotuloCopiar.textContent = 'Copiado';
+          setTimeout(() => {
+            copiar.classList.remove('feito');
+            rotuloCopiar.textContent = 'Copiar texto corrigido';
+          }, 2000);
+        })
+        .catch(() => avisar('Não consegui copiar agora. Tente de novo.'));
+    });
+    const texto = h(
+      'p',
+      { class: 'corrigido', lang: 'en' },
+      ...segmentarCorrecao(r.texto_corrigido, r.mudancas).map((s) => (s.novo ? h('mark', { class: 'novo' }, s.texto) : s.texto)),
     );
-    pintarMarcador(b);
-    return b;
+    return h(
+      'div',
+      { class: 'ans' },
+      h('div', { class: 'cartao-texto' }, h('div', { class: 'sec' }, 'Texto corrigido'), texto, igual ? h('p', { class: 'sem-mudanca' }, 'Seu texto já está natural. Não precisei mudar nada.') : null, copiar),
+      igual ? null : h('div', { class: 'sec' }, 'O que mudou'),
+      igual
+        ? null
+        : h(
+            'div',
+            { class: 'mudancas' },
+            ...r.mudancas.map((m) =>
+              h(
+                'div',
+                { class: 'mudanca' },
+                h('div', { class: 'troca', lang: 'en' }, h('del', null, m.antes), icone('direita'), h('ins', null, m.depois)),
+                h('p', null, m.porque_pt),
+              ),
+            ),
+          ),
+    );
   }
-
-  async function alternarMarcador(termo: string, traducao: string, fraseOrigem: string): Promise<void> {
-    try {
-      const salvo = palavras.porTermo(termo);
-      if (salvo) await api.palavras.remover(salvo.id);
-      else await api.palavras.salvar({ termo, traducao, fraseOrigem });
-      await palavras.recarregar();
-    } catch {
-      avisar('Não consegui salvar agora. Tente de novo.');
-    }
-  }
-
-  function pintarMarcador(b: HTMLButtonElement): void {
-    const termo = b.dataset.termo ?? '';
-    const salvo = palavras.porTermo(termo) !== undefined;
-    b.classList.toggle('on', salvo);
-    b.setAttribute('aria-pressed', String(salvo));
-    const rotulo = salvo ? `Tirar das palavras salvas: ${termo}` : `Salvar nas palavras: ${termo}`;
-    b.setAttribute('aria-label', rotulo);
-    b.title = rotulo;
-  }
-
-  function atualizarMarcadores(): void {
-    for (const b of el.querySelectorAll<HTMLButtonElement>('button.sv[data-chave]')) pintarMarcador(b);
-  }
-  palavras.aoMudar(atualizarMarcadores);
 
   atualizarEnvio();
   return {
