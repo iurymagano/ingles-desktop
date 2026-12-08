@@ -19,6 +19,17 @@ async function iniciar(): Promise<void> {
 
   const abaChat = criarAbaChat();
   const abaPalavras = criarAbaPalavras();
+  // Atalho global com texto copiado: assina logo, antes de qualquer espera, e guarda o aviso se a tela ainda monta.
+  let montada = false;
+  let adiado: string | null = null;
+  const explicarAgora = (texto: string): void => {
+    irPara('chat');
+    abaChat.explicar(texto);
+  };
+  api.atalho.aoExplicar((texto) => {
+    if (montada) explicarAgora(texto);
+    else adiado = texto;
+  });
 
   // ---- cabeçalho: marca, abas, interruptor da bolinha e fechar (área arrastável) ----
   const tabChat = h('button', { class: 'tab on', type: 'button', role: 'tab', id: 'tab-chat', 'aria-selected': 'true', 'aria-controls': 'aba-chat' }, 'Chat');
@@ -103,6 +114,11 @@ async function iniciar(): Promise<void> {
   });
   await Promise.all([estado.iniciar(), palavras.iniciar()]);
   irPara('chat');
+
+  montada = true;
+  // Chat criado pelo atalho já com texto copiado: o texto espera no main até a tela terminar de montar.
+  const pendente = adiado ?? (await api.atalho.pegarPendente());
+  if (pendente) explicarAgora(pendente);
 }
 
 void iniciar();

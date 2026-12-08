@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { type EstadoAtalho, atalhoPadrao, validarAtalho } from '../shared/atalho';
 import type {
   CampoSegredo,
   ConfigPublica,
@@ -26,9 +27,11 @@ const VOZES_PREFERIDAS: PreferenciaVoz[] = ['auto', 'kokoro', 'fish', 'sistema']
 
 interface PreferenciasArquivo extends PreferenciasEditaveis {
   versao: 1;
+  /** Atalho global, no formato do Electron. Só o main grava (por `salvarAtalho`). */
+  atalho: string;
 }
 
-const PADRAO: PreferenciasArquivo = {
+const PADRAO: Omit<PreferenciasArquivo, 'atalho'> = {
   versao: 1,
   modelo: '',
   voz: 'auto',
@@ -52,7 +55,7 @@ function limitar(n: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, n));
 }
 
-function normalizarPreferencias(bruto: unknown): PreferenciasArquivo {
+function normalizarPreferencias(bruto: unknown, plataforma: NodeJS.Platform): PreferenciasArquivo {
   const o = (typeof bruto === 'object' && bruto !== null ? bruto : {}) as Record<string, unknown>;
   const modelo = typeof o.modelo === 'string' && /^[\w.:-]{1,100}$/.test(o.modelo.trim()) ? o.modelo.trim() : '';
   const voz = VOZES_PREFERIDAS.includes(o.voz as PreferenciaVoz) ? (o.voz as PreferenciaVoz) : PADRAO.voz;
@@ -65,7 +68,9 @@ function normalizarPreferencias(bruto: unknown): PreferenciasArquivo {
     typeof o.pausaTodas === 'number' && Number.isFinite(o.pausaTodas)
       ? Math.round(limitar(o.pausaTodas, PAUSA_TODAS_MIN, PAUSA_TODAS_MAX) * 100) / 100
       : PADRAO.pausaTodas;
-  return { versao: 1, modelo, voz, velocidade, vozKokoro, fundoSolido: o.fundoSolido === true, pausaTodas };
+  const atalhoLido = typeof o.atalho === 'string' ? validarAtalho(o.atalho, plataforma) : null;
+  const atalho = atalhoLido?.ok ? atalhoLido.acelerador : atalhoPadrao(plataforma);
+  return { versao: 1, modelo, voz, velocidade, vozKokoro, fundoSolido: o.fundoSolido === true, pausaTodas, atalho };
 }
 
 function vazio(s: string | undefined): string | null {
@@ -84,6 +89,7 @@ export class ConfigMain {
   private prefs: PreferenciasArquivo;
   private segredos: SegredosArquivo;
   private motor: MotorVoz | null = null;
+  private estadoAtalho: EstadoAtalho = 'ativo';
 
   constructor(op: OpcoesConfig) {
     this.arquivoPrefs = join(op.dir, 'preferencias.json');
@@ -91,7 +97,7 @@ export class ConfigMain {
     this.env = op.env ?? process.env;
     this.cofre = op.cofre;
     this.plataforma = op.plataforma ?? process.platform;
-    this.prefs = normalizarPreferencias(lerJson(this.arquivoPrefs));
+    this.prefs = normalizarPreferencias(lerJson(this.arquivoPrefs), this.plataforma);
     this.segredos = this.lerSegredos();
     // Qualquer segredo conhecido é mascarado nos logs.
     registrarSegredo(this.obterChaveClaude());
@@ -165,6 +171,9 @@ export class ConfigMain {
   get pausaTodas(): number {
     return this.prefs.pausaTodas;
   }
+  get atalho(): string {
+    return this.prefs.atalho;
+  }
   get criptoDisponivel(): boolean {
     return this.cofre.disponivel();
   }
@@ -173,8 +182,19 @@ export class ConfigMain {
     this.motor = m;
   }
 
+  /** O registro do atalho global avisa aqui como ficou (a tela de Preferências mostra). */
+  registrarEstadoAtalho(e: EstadoAtalho): void {
+    this.estadoAtalho = e;
+  }
+
   salvarPreferencias(parcial: Partial<PreferenciasEditaveis>): void {
-    this.prefs = normalizarPreferencias({ ...this.prefs, ...parcial });
+    this.prefs = normalizarPreferencias({ ...this.prefs, ...parcial }, this.plataforma);
+    escreverJsonAtomico(this.arquivoPrefs, this.prefs);
+  }
+
+  /** O atalho não passa por `salvarPreferencias`: só vale depois de o sistema aceitar o registro. */
+  salvarAtalho(acelerador: string): void {
+    this.prefs = normalizarPreferencias({ ...this.prefs, atalho: acelerador }, this.plataforma);
     escreverJsonAtomico(this.arquivoPrefs, this.prefs);
   }
 
@@ -218,6 +238,9 @@ export class ConfigMain {
       vozKokoro: this.prefs.vozKokoro,
       fundoSolido: this.prefs.fundoSolido,
       pausaTodas: this.prefs.pausaTodas,
+      atalho: this.prefs.atalho,
+      atalhoPadrao: atalhoPadrao(this.plataforma),
+      atalhoEstado: this.estadoAtalho,
       chaveClaude: this.obterChaveClaude() ? 'configurada' : 'nao-configurada',
       chaveClaudeOrigem: this.origemChaveClaude(),
       fishChave: this.obterFishChave() ? 'configurada' : 'nao-configurada',

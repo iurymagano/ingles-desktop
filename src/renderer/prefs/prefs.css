@@ -135,6 +135,9 @@ select.entrada option {
 .msg.erro {
   color: var(--danger);
 }
+.msg.aviso {
+  color: var(--ink-2);
+}
 .faixa {
   width: 100%;
   accent-color: var(--accent);

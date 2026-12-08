@@ -1,11 +1,13 @@
 import { join } from 'node:path';
 import { config as carregarEnv } from 'dotenv';
-import { app, globalShortcut, safeStorage, session, systemPreferences } from 'electron';
+import { app, clipboard, globalShortcut, safeStorage, session, systemPreferences } from 'electron';
 import { CANAL } from '../shared/canais';
+import { AtalhoGlobal, criarRegistroDeTeste } from './atalho-global';
 import { Bandeja } from './bandeja';
 import { cofreDeTeste, cofreDoElectron } from './cofre';
 import { ConfigMain } from './config';
 import { ArmazemJanelas } from './estado-janelas';
+import { ExplicarCopiado } from './explicar';
 import { ServicoFala, falaFalsaAtiva } from './fala';
 import { criarMotorWhisper } from './fala/whisper';
 import { registrarIpc } from './ipc';
@@ -98,6 +100,34 @@ async function iniciar(): Promise<void> {
     permissaoConcedida({ permissao, tipos: 'mediaType' in detalhes && detalhes.mediaType ? [detalhes.mediaType] : undefined, doChat: doChat(wc?.id), quadroPrincipal: detalhes.isMainFrame }),
   );
 
+  const bandeja = new Bandeja(janelas, pastaIcones(), () => app.quit());
+
+  // Atalho global (Option+Command+E no Mac, Ctrl+Alt+E nos outros): abre o chat e explica o texto copiado.
+  // Nos testes o registro é falso, para não tomar uma tecla do computador de quem roda.
+  const explicar = new ExplicarCopiado({
+    abrirChat: () => janelas.abrirChat(),
+    janelaChat: () => {
+      const w = janelas.janelaChat;
+      return w ? { pronta: () => !w.webContents.isLoading(), enviar: (canal, texto) => w.webContents.send(canal, texto) } : null;
+    },
+    lerAreaDeTransferencia: () => clipboard.readText(),
+  });
+  const registroDeTeste = modoTeste ? criarRegistroDeTeste() : null;
+  // Só nos testes: INGLES_ATALHO_OCUPADO=<combinação> faz de conta que outro app já usa essa combinação.
+  if (registroDeTeste && process.env.INGLES_ATALHO_OCUPADO) registroDeTeste.ocupar(process.env.INGLES_ATALHO_OCUPADO);
+  const atalhoGlobal = new AtalhoGlobal({
+    registro: registroDeTeste ?? globalShortcut,
+    plataforma: process.platform,
+    wayland: process.platform === 'linux' && process.env.XDG_SESSION_TYPE === 'wayland',
+    aoDisparar: () => void explicar.disparar(),
+    salvar: (acelerador) => config.salvarAtalho(acelerador),
+    aoMudar: (estado, ativo) => {
+      config.registrarEstadoAtalho(estado);
+      bandeja.definirAtalho(ativo);
+    },
+    aoErro: (erro) => console.error(`[app] não consegui registrar o atalho: ${resumoSeguroDeErro(erro)}`),
+  });
+
   registrarIpc({
     janelas,
     config,
@@ -105,18 +135,11 @@ async function iniciar(): Promise<void> {
     voz,
     fala,
     microfone: () => pedirPermissaoMicrofone({ plataforma: process.platform, sistema: systemPreferences, falsa: falaFalsaAtiva() }),
+    atalho: { definir: (texto) => atalhoGlobal.definir(texto), pegarPendente: () => explicar.pegarPendente() },
   });
 
-  const bandeja = new Bandeja(janelas, pastaIcones(), () => app.quit());
   bandeja.criar();
-
-  // Atalho global: Option+Espaço no mac, Ctrl+Alt+Espaço nos outros (Alt+Espaço abre o menu da janela no Windows).
-  const atalho = process.platform === 'darwin' ? 'Alt+Space' : 'Control+Alt+Space';
-  try {
-    if (!modoTeste && globalShortcut.register(atalho, () => janelas.alternarChat())) bandeja.definirAtalho(atalho);
-  } catch (erro) {
-    console.error(`[app] não consegui registrar o atalho: ${resumoSeguroDeErro(erro)}`);
-  }
+  atalhoGlobal.iniciar(config.atalho);
 
   app.dock?.hide();
   janelas.iniciar();
@@ -129,6 +152,7 @@ async function iniciar(): Promise<void> {
     armazem.gravar();
   });
   app.on('will-quit', () => {
+    atalhoGlobal.parar();
     globalShortcut.unregisterAll();
     bandeja.destruir();
   });
@@ -136,6 +160,14 @@ async function iniciar(): Promise<void> {
   app.on('window-all-closed', () => undefined);
 
   if (modoTeste) {
-    (globalThis as unknown as { __ingles: unknown }).__ingles = { janelas, bandeja, config, palavras, voz, fala };
+    (globalThis as unknown as { __ingles: unknown }).__ingles = {
+      janelas,
+      bandeja,
+      config,
+      palavras,
+      voz,
+      fala,
+      atalho: { controle: atalhoGlobal, registro: registroDeTeste },
+    };
   }
 }

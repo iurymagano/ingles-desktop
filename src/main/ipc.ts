@@ -2,6 +2,7 @@ import { type IpcMainEvent, type IpcMainInvokeEvent, ipcMain } from 'electron';
 import { z } from 'zod';
 import { CANAL } from '../shared/canais';
 import { MAX_AMOSTRAS_FALA } from '../shared/audio-pcm';
+import type { ResultadoAtalho } from '../shared/atalho';
 import type { ConfigPublica, PermissaoMicrofone, ResultadoSegredo } from '../shared/tipos';
 import type { ConfigMain } from './config';
 import type { ServicoFala } from './fala';
@@ -40,10 +41,14 @@ interface Deps {
   fala: ServicoFala;
   /** Pede ao sistema a permissão do microfone (só ao clicar no botão). */
   microfone(): Promise<PermissaoMicrofone>;
+  atalho: {
+    definir(texto: string): ResultadoAtalho;
+    pegarPendente(): string | null;
+  };
 }
 
 /** Registra todos os canais IPC. O renderer nunca recebe segredo: só estados. */
-export function registrarIpc({ janelas, config, palavras, voz, fala, microfone }: Deps): void {
+export function registrarIpc({ janelas, config, palavras, voz, fala, microfone, atalho }: Deps): void {
   /** Só aceita mensagens vindas das nossas próprias janelas. */
   const nossa = (e: IpcMainEvent | IpcMainInvokeEvent): boolean =>
     [janelas.janelaChat, janelas.janelaOrbe, janelas.janelaPrefs].some((w) => w?.webContents.id === e.sender.id);
@@ -81,6 +86,15 @@ export function registrarIpc({ janelas, config, palavras, voz, fala, microfone }
   tratar(CANAL.falaReconhecer, (amostras: unknown) => fala.reconhecer(AmostrasSchema.parse(amostras)));
   tratar(CANAL.falaPreparar, () => fala.preparar());
   tratar(CANAL.falaMicrofone, () => microfone());
+
+  tratar(CANAL.atalhoDefinir, (texto: unknown): ResultadoAtalho => {
+    const antes = config.publica().atalhoEstado;
+    const r = atalho.definir(z.string().max(80).parse(texto));
+    // Recusa não muda nada para a tela (o motivo vai na resposta): só avisa quando a configuração mudou.
+    if (r.ok || config.publica().atalhoEstado !== antes) avisarConfig();
+    return r;
+  });
+  tratar(CANAL.atalhoPendente, () => atalho.pegarPendente());
 
   tratar(CANAL.configObter, () => config.publica());
   tratar(CANAL.configSalvar, (parcial: unknown) => {

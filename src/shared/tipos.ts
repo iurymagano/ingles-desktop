@@ -3,6 +3,8 @@
 /** Mesmos valores de `process.platform`, sem depender dos tipos do Node (o renderer não os tem). */
 export type Plataforma = 'darwin' | 'win32' | 'linux' | (string & {});
 
+import type { EstadoAtalho, ResultadoAtalho } from './atalho';
+
 export type IdiomaEntrada = 'en' | 'pt';
 
 export interface Trecho {
@@ -66,6 +68,10 @@ export interface ConfigPublica {
   fundoSolido: boolean;
   /** Pausa (em segundos) entre os itens do "Ouvir todas". */
   pausaTodas: number;
+  /** Atalho global (formato do Electron, ex.: "Alt+Command+E") e o padrão desta plataforma. */
+  atalho: string;
+  atalhoPadrao: string;
+  atalhoEstado: EstadoAtalho;
   chaveClaude: 'configurada' | 'nao-configurada';
   chaveClaudeOrigem: OrigemChave;
   fishChave: 'configurada' | 'nao-configurada';
@@ -178,6 +184,14 @@ export interface ApiIngles {
     /** Pede permissão do microfone ao sistema (só ao clicar no botão do microfone). */
     pedirMicrofone(): Promise<PermissaoMicrofone>;
     aoMudarStatus(cb: (s: StatusFala) => void): () => void;
+  };
+  atalho: {
+    /** Troca o atalho global. Valida, tenta registrar e só então guarda; a mensagem vem pronta para a tela. */
+    definir(acelerador: string): Promise<ResultadoAtalho>;
+    /** Texto copiado que o atalho pediu para explicar e ainda não foi entregue (chat recém-aberto). */
+    pegarPendente(): Promise<string | null>;
+    /** O atalho foi usado com a janela já aberta: explique este texto. */
+    aoExplicar(cb: (texto: string) => void): () => void;
   };
   config: {
     obter(): Promise<ConfigPublica>;

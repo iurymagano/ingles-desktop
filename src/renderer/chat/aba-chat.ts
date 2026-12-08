@@ -33,6 +33,8 @@ interface Conversa {
 export interface AbaChat {
   el: HTMLElement;
   focar(): void;
+  /** Traduz e explica este texto como se tivesse sido digitado (atalho global com texto copiado). */
+  explicar(texto: string): void;
 }
 
 export function criarAbaChat(): AbaChat {
@@ -280,6 +282,17 @@ export function criarAbaChat(): AbaChat {
   return {
     el,
     focar: () => caixa.focus(),
+    explicar: (texto) => {
+      if (!ocupado) {
+        void enviar(texto);
+        return;
+      }
+      // O tutor ainda responde outra frase: deixa o texto na caixa, pronto para enviar.
+      caixa.value = texto;
+      ajustarAltura();
+      atualizarEnvio();
+      caixa.focus();
+    },
   };
 }
 

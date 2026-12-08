@@ -10,6 +10,7 @@ import {
   textoPausa,
   textoVelocidade,
 } from '../../shared/vozes';
+import { aceleradorDoTeclado, rotuloDoAtalho, textoDoEstadoAtalho } from '../../shared/atalho';
 import { rotuloMotor } from '../../shared/rotulos';
 import type { CampoSegredo, ConfigPublica, OrigemChave, PreferenciaVoz } from '../../shared/tipos';
 import { api } from '../comum/api';
@@ -263,6 +264,83 @@ function montar(raiz: HTMLElement): void {
     ultimoMotor,
   );
 
+  // ---- Atalho global ----
+  const atalho = h('input', {
+    id: 'atalho',
+    class: 'entrada',
+    type: 'text',
+    autocomplete: 'off',
+    spellcheck: 'false',
+    maxlength: 40,
+    'aria-describedby': 'atalho-msg',
+  });
+  const atalhoMsg = h('p', { class: 'msg', id: 'atalho-msg', role: 'status' });
+  const restaurar = h('button', { class: 'btn', type: 'button' }, 'Restaurar padrão');
+  let configAtual: ConfigPublica | null = null;
+  const mostrarAtalho = (c: ConfigPublica) => {
+    if (document.activeElement !== atalho) atalho.value = rotuloDoAtalho(c.atalho, c.plataforma);
+    const e = textoDoEstadoAtalho(c.atalhoEstado, rotuloDoAtalho(c.atalho, c.plataforma));
+    atalhoMsg.className = `msg ${e.tom}`;
+    atalhoMsg.textContent = e.texto;
+    restaurar.hidden = c.atalho === c.atalhoPadrao;
+  };
+  // Enter dispara a tecla e também o "change" do campo, e sair do campo pode disparar outro "change":
+  // os pedidos entram numa fila para serem atendidos um de cada vez, na ordem em que a pessoa fez.
+  let fila: Promise<void> = Promise.resolve();
+  function definirAtalho(texto: string): Promise<void> {
+    fila = fila.then(() => aplicarAtalho(texto));
+    return fila;
+  }
+  async function aplicarAtalho(texto: string): Promise<void> {
+    const r = await api.atalho.definir(texto);
+    if (r.ok) {
+      // O aviso de "ativo" chega pela configuração; aqui só deixa o campo na forma de leitura (⌥⌘E).
+      if (configAtual) atalho.value = rotuloDoAtalho(r.acelerador, configAtual.plataforma);
+      return;
+    }
+    atalhoMsg.className = 'msg erro';
+    atalhoMsg.textContent = r.mensagem;
+    // A combinação que vale continua a anterior: o campo volta a mostrá-la.
+    if (configAtual) atalho.value = rotuloDoAtalho(configAtual.atalho, configAtual.plataforma);
+  }
+  atalho.addEventListener('change', () => void definirAtalho(atalho.value));
+  atalho.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      void definirAtalho(atalho.value);
+      return;
+    }
+    // Apertar a combinação no campo grava na hora (Ctrl+C, Cmd+V e digitação comum seguem normais).
+    const combo = aceleradorDoTeclado({ ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey, meta: e.metaKey, code: e.code });
+    if (combo === null) return;
+    e.preventDefault();
+    atalho.value = combo;
+    void definirAtalho(combo);
+  });
+  restaurar.addEventListener('click', () => {
+    if (configAtual) void definirAtalho(configAtual.atalhoPadrao);
+  });
+  atualizadores.push((c) => {
+    configAtual = c;
+    mostrarAtalho(c);
+  });
+
+  const blocoAtalho = secao(
+    'Atalho global',
+    h(
+      'div',
+      { class: 'campo' },
+      h('label', { class: 'rotulo', for: 'atalho' }, 'Abrir o chat e explicar o texto copiado'),
+      h('div', { class: 'linha' }, atalho, restaurar),
+      atalhoMsg,
+      h(
+        'p',
+        { class: 'dica' },
+        'Copie um texto em qualquer app e use o atalho: o chat abre e explica o que você copiou (sem texto copiado, só abre). Aperte a combinação no campo ou digite, por exemplo, Ctrl+Alt+E.',
+      ),
+    ),
+  );
+
   // ---- Fish (opcional) ----
   const blocoFish = secao(
     'Fish Audio (opcional)',
@@ -307,6 +385,7 @@ function montar(raiz: HTMLElement): void {
     semCofre,
     blocoClaude,
     blocoVoz,
+    blocoAtalho,
     blocoFish,
     blocoAparencia,
   );
