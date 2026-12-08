@@ -106,6 +106,52 @@ test.describe('chat: trechos', () => {
   });
 });
 
+/** Tipos mínimos do DOM: este projeto de teste não tem a lib "dom", e as funções de `evaluate` rodam na página. */
+interface NoDom {
+  parentElement: NoDom | null;
+  scrollTop: number;
+  scrollHeight: number;
+  getBoundingClientRect(): { top: number; bottom: number };
+}
+type EstiloDom = { getComputedStyle(e: NoDom): { overflowY: string } };
+
+test.describe('repetir no fim da lista', () => {
+  test('a faixa do loop (contador e "Parar") aparece inteira na área rolável, sem ficar escondida embaixo', async () => {
+    const caixa = s.chat.getByLabel('Frase para traduzir e explicar');
+    await caixa.fill('Nice to meet you');
+    await caixa.press('Enter');
+    await expect(s.chat.locator('.ex')).toHaveCount(2);
+
+    const ultimo = s.chat.locator('.ex').last();
+    // Rola o chat até o fim: o último exemplo encosta no rodapé da área rolável.
+    await ultimo.scrollIntoViewIfNeeded();
+    await ultimo.evaluate((el) => {
+      const estilo = globalThis as unknown as EstiloDom;
+      let pai = (el as unknown as NoDom).parentElement;
+      while (pai && !['auto', 'scroll'].includes(estilo.getComputedStyle(pai).overflowY)) pai = pai.parentElement;
+      if (pai) pai.scrollTop = pai.scrollHeight;
+    });
+    await ultimo.locator('button.rp').click();
+    const faixa = ultimo.locator('.loop');
+    await expect(faixa).toBeVisible();
+
+    await expect
+      .poll(() =>
+        faixa.evaluate((el) => {
+          const estilo = globalThis as unknown as EstiloDom;
+          let pai = (el as unknown as NoDom).parentElement;
+          while (pai && !['auto', 'scroll'].includes(estilo.getComputedStyle(pai).overflowY)) pai = pai.parentElement;
+          const area = pai?.getBoundingClientRect();
+          const f = (el as unknown as NoDom).getBoundingClientRect();
+          return area ? f.top >= area.top - 1 && f.bottom <= area.bottom + 1 : false;
+        }),
+      )
+      .toBe(true);
+    await faixa.getByRole('button', { name: 'Parar' }).click();
+    await expect(faixa).toHaveCount(0);
+  });
+});
+
 test.describe('conversa', () => {
   test('parceiro, "Mais natural" e "Ajuda" têm microfone, repetir e áudio; a velocidade está no cabeçalho', async () => {
     const conversa = await comecarConversa();
@@ -119,6 +165,9 @@ test.describe('conversa', () => {
     await caixa.press('Enter');
     const natural = conversa.locator('[data-cartao="correcao"]');
     await expect(natural).toContainText("I've been working here for two years.");
+    // Os termos que o tutor marca com ** na explicação saem em negrito (sem asteriscos na tela).
+    await expect(natural.locator('.cartao-porque b')).toHaveText(['have been working', 'for', 'am working', 'since']);
+    await expect(natural.locator('.cartao-porque')).not.toContainText('**');
     await expect(natural.locator('.acts button.mc')).toHaveCount(1);
     await expect(natural.locator('.acts button.rp')).toHaveCount(1);
     await expect(natural.locator('.acts button.au')).toHaveCount(1);

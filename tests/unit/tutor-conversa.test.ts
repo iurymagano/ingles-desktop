@@ -106,6 +106,8 @@ describe('prompts', () => {
     expect(PROMPT_CONVERSA).toContain('intermediário');
     expect(PROMPT_CONVERSA).toContain('"correcao"');
     expect(PROMPT_CONVERSA).toContain('"ajuda"');
+    // O porquê da correção marca os termos em inglês com **termo** (a tela os mostra em negrito).
+    expect(PROMPT_CONVERSA).toContain('**have been working**');
   });
 
   it('a mensagem de conversa leva tema e a transcrição; abre a conversa quando vazia', () => {

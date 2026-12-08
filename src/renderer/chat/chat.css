@@ -914,6 +914,10 @@ mark.novo {
   line-height: 1.5;
   color: var(--ink-2);
 }
+.cartao-porque b {
+  font-weight: 700;
+  color: var(--ink);
+}
 .cartao .part {
   padding: 4px 0;
 }

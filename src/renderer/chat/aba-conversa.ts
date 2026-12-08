@@ -1,4 +1,5 @@
 import type { AjudaConversa, CorrecaoConversa, MensagemConversa, RespostaConversa, ResultadoConversa, Tema } from '../../shared/tipos';
+import { partirNegrito } from '../../shared/negrito';
 import { api } from '../comum/api';
 import { botaoAudio } from '../comum/botao-audio';
 import { botaoMicrofone } from '../comum/controle-microfone';
@@ -251,7 +252,7 @@ export function criarAbaConversa(): AbaConversa {
           botaoAudio(`conv:${n}:corr`, c.frase_en, 'Ouvir a frase corrigida'),
         ),
       ),
-      h('p', { class: 'cartao-porque' }, c.porque_pt),
+      h('p', { class: 'cartao-porque' }, ...partirNegrito(c.porque_pt).map((p) => (p.negrito ? h('b', null, p.texto) : p.texto))),
     );
   }
 

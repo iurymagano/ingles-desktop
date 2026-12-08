@@ -211,7 +211,7 @@ const CASOS_CONVERSA: Record<string, RespostaConversa> = {
     correcao: {
       frase_en: "I've been working here for two years.",
       porque_pt:
-        'Para algo que começou no passado e continua, use have been working e for + tempo, no lugar de am working e since.',
+        'Para algo que começou no passado e continua, use **have been working** e **for** + tempo, no lugar de **am working** e **since**.',
     },
   },
   'i go to the restaurant yesterday': {
@@ -219,7 +219,7 @@ const CASOS_CONVERSA: Record<string, RespostaConversa> = {
     parceiro_pt: 'Que legal! O que você comeu lá?',
     correcao: {
       frase_en: 'I went to the restaurant yesterday.',
-      porque_pt: 'Com "yesterday" a ação já terminou, então use o passado: went, não go.',
+      porque_pt: 'Com "yesterday" a ação já terminou, então use o passado: **went**, não **go**.',
     },
   },
   'como eu digo que estou cansado': {
