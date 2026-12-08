@@ -8,6 +8,7 @@ import { botaoRepetir } from '../comum/controle-repetir';
 import { linhaVelocidade } from '../comum/controle-velocidade';
 import { h } from '../comum/dom';
 import { icone } from '../comum/icones';
+import { ajustarAlturaCaixa } from './caixa-texto';
 import { ERRO_DESCONHECIDO, blocoErro, pensando } from './erro';
 import { botaoMarcador } from './marcador';
 import { dicasDosTrechos, linhaTrecho } from './trecho';
@@ -21,7 +22,6 @@ const SUGESTOES: ReadonlyArray<{ texto: string; idioma: string }> = [
 const LIMITE_ENTRADA = 500;
 const LIMITE_CORRECAO = 1000;
 type Modo = 'explicar' | 'corrigir';
-const ALTURA_MAX_CAIXA = 120;
 
 interface Conversa {
   n: number;
@@ -96,8 +96,7 @@ export function criarAbaChat(): AbaChat {
   }
 
   function ajustarAltura(): void {
-    caixa.style.height = 'auto';
-    caixa.style.height = `${Math.min(caixa.scrollHeight, ALTURA_MAX_CAIXA)}px`;
+    ajustarAlturaCaixa(caixa);
   }
 
   caixa.addEventListener('input', () => {

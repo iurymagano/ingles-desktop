@@ -6,8 +6,12 @@ import { avisar } from './aviso';
 import { h } from './dom';
 import { icone } from './icones';
 
-/** Onde a faixa do loop aparece: o cartão do item (exemplo, trecho ou frase) que contém o botão. */
-const ANFITRIAO = '.ex, .part, .phrase';
+/**
+ * Onde a faixa do loop aparece: a linha do item que contém o botão (exemplo, trecho, frase do chat, fala do
+ * parceiro, frase de "Mais natural" e de "Ajuda", botões da revisão). Todas são linhas que quebram (`.live`), e a
+ * faixa ocupa uma linha só dela, abaixo do conteúdo, sem apertar o texto. Um lugar novo com repetir entra aqui.
+ */
+const ANFITRIAO = '.ex, .part, .phrase, .bolha-parceiro, .cartao-frase, .rev-audio';
 const TEMPO_SEGURAR_MS = 450;
 
 /** Quantas vezes repetir; a escolha feita segurando o botão vale até fechar o app. */

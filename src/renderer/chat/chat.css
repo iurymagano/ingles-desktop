@@ -319,6 +319,8 @@
 .box:focus-within {
   border-color: rgba(245, 147, 59, 0.55);
 }
+/* Uma linha exata (20px de linha + 6px de folga em cima e embaixo = 32px, a altura do botão enviar). Com a linha
+   fracionada (1.45 x 14 = 20.3px) o conteúdo passava do box por décimos de pixel e a caixa rolava sozinha. */
 .caixa-texto {
   flex: 1;
   min-width: 0;
@@ -327,13 +329,21 @@
   border: 0;
   outline: 0;
   font-size: 14px;
-  line-height: 1.45;
+  line-height: 20px;
+  height: 32px;
   padding: 6px 0;
   max-height: 120px;
+  overflow-y: hidden;
   caret-color: var(--accent);
+}
+.caixa-texto.rola {
+  overflow-y: auto;
 }
 .caixa-texto::placeholder {
   color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .enviar {
   flex: none;
@@ -1077,8 +1087,10 @@ mark.novo {
 }
 .rev-audio {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
+  align-self: stretch;
   gap: 14px;
 }
 .rev-audio .au.grande {

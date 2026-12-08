@@ -7,6 +7,7 @@ import { botaoRepetir } from '../comum/controle-repetir';
 import { botaoVelocidade } from '../comum/controle-velocidade';
 import { h } from '../comum/dom';
 import { icone } from '../comum/icones';
+import { ajustarAlturaCaixa } from './caixa-texto';
 import { ERRO_DESCONHECIDO, blocoErro, pensando } from './erro';
 import { dicasDosTrechos, linhaTrecho } from './trecho';
 
@@ -18,7 +19,6 @@ const TEMAS: ReadonlyArray<{ id: Tema; nome: string; descricao: string }> = [
 ];
 
 const LIMITE_ENTRADA = 500;
-const ALTURA_MAX_CAIXA = 120;
 /** Só as últimas mensagens vão ao tutor (o main também limita; aqui evita mandar à toa). */
 const MAX_HISTORICO = 12;
 
@@ -102,8 +102,7 @@ export function criarAbaConversa(): AbaConversa {
     enviarBtn.disabled = ocupado || caixa.value.trim().length === 0;
   }
   function ajustarAltura(): void {
-    caixa.style.height = 'auto';
-    caixa.style.height = `${Math.min(caixa.scrollHeight, ALTURA_MAX_CAIXA)}px`;
+    ajustarAlturaCaixa(caixa);
   }
   caixa.addEventListener('input', () => {
     ajustarAltura();
