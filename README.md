@@ -75,6 +75,30 @@ Ele abre com o **clique no ícone** no macOS e no Linux. No Windows, o clique al
 No modo bolinha, o chat some e uma bolinha de 56 px fica no canto inferior direito da tela; arraste
 para mudar de lugar e clique para voltar ao chat.
 
+## Abas e recursos de estudo
+
+- **Chat** tem dois modos acima da caixa de texto: **Explicar** (tradução, trechos e exemplos) e
+  **Corrigir texto** (texto corrigido, o que mudou com o porquê em português e o botão "Copiar texto
+  corrigido"). Cada trecho mostra a sílaba forte em maiúsculas (por exemplo `re-SPOND`) e, quando
+  vale, uma dica curta para quem fala português.
+- **Conversa**: escolha um tema (Livre, Restaurante, Trabalho, Viagem) e converse em inglês com um
+  parceiro que responde em até duas frases. Cada fala tem áudio e "ver tradução". Se você errar o
+  inglês, aparece o card **Mais natural**; se escrever em português, o card **Ajuda** traz a frase em
+  inglês e os trechos com áudio. "Nova conversa" zera tudo. Só as últimas 12 mensagens vão ao Claude.
+- **Palavras**: os trechos explicados no Chat e na Ajuda da Conversa são salvos sozinhos, sem
+  duplicar (maiúsculas e espaços não contam). O marcador tira a palavra e põe de volta, e as
+  palavras de hoje têm um ponto laranja. Dá para desligar em Preferências, "Salvar automaticamente
+  os trechos explicados".
+- **Revisar (n)**, no topo de Palavras: um card por palavra, "Mostrar tradução" e então Errei,
+  Difícil ou Sabia. Errei volta hoje (ou amanhã, se errar de novo no mesmo dia), Difícil em 1 dia e
+  Sabia segue 1, 3, 7, 14 e 30 dias. A revisão fica no mesmo `palavras.json`; um arquivo antigo é
+  migrado sem perder nada e a cópia anterior fica em `palavras.v1.json`.
+
+O tutor falso (`INGLES_TUTOR=falso`) cobre tudo isso com respostas fixas, inclusive um erro de
+inglês ("I am working here since two years."), uma pergunta em português ("Como eu digo que estou
+cansado?") e a correção ("I go to school yesterday"). Com `!erro-rede` ou `!erro-chave` na
+mensagem, ele devolve os erros amigáveis.
+
 ## Voz em inglês
 
 A pronúncia é gerada no processo principal e a janela só toca o áudio. Em "Automática", a ordem é:

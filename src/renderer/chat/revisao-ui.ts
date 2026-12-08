@@ -52,6 +52,13 @@ export function criarRevisao(aoSair: () => void): Revisao {
     desenhar();
   }
 
+  /** A largura vai pelo CSSOM: o atributo style inline é barrado pela CSP da janela. */
+  function barra(pct: number): HTMLElement {
+    const preenchida = h('div', { class: 'rev-barra-i' });
+    preenchida.style.width = `${pct}%`;
+    return h('div', { class: 'rev-barra', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(pct) }, preenchida);
+  }
+
   function topo(texto: string, pct: number): HTMLElement[] {
     return [
       h(
@@ -60,11 +67,7 @@ export function criarRevisao(aoSair: () => void): Revisao {
         h('button', { class: 'voltar', type: 'button', onclick: aoSair }, icone('voltar'), h('span', null, 'Palavras')),
         h('b', { class: 'rev-prog', role: 'status' }, texto),
       ),
-      h(
-        'div',
-        { class: 'rev-barra', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(pct) },
-        h('div', { class: 'rev-barra-i', style: `width:${pct}%` }),
-      ),
+      barra(pct),
     ];
   }
 
@@ -186,7 +189,7 @@ export function criarRevisao(aoSair: () => void): Revisao {
         { class: 'rev-final' },
         h('button', { class: 'cta', type: 'button', onclick: aoSair }, 'Voltar às palavras'),
         aindaErradas.length > 0
-          ? h('button', { class: 'rev-outro', type: 'button', onclick: () => iniciar(aindaErradas) }, `Rever as ${aindaErradas.length} que errei agora`)
+          ? h('button', { class: 'rev-outro', type: 'button', onclick: () => iniciar(aindaErradas) }, aindaErradas.length === 1 ? 'Rever a que errei agora' : `Rever as ${aindaErradas.length} que errei agora`)
           : null,
       ),
     ];
