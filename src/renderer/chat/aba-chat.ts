@@ -10,7 +10,7 @@ import { h } from '../comum/dom';
 import { icone } from '../comum/icones';
 import { ERRO_DESCONHECIDO, blocoErro, pensando } from './erro';
 import { botaoMarcador } from './marcador';
-import { linhaTrecho } from './trecho';
+import { dicasDosTrechos, linhaTrecho } from './trecho';
 
 const SUGESTOES: ReadonlyArray<{ texto: string; idioma: string }> = [
   { texto: 'Nice to meet you', idioma: 'inglês' },
@@ -200,7 +200,7 @@ export function criarAbaChat(): AbaChat {
         'div',
         { class: 'phrase' },
         h('b', { lang: 'en' }, r.frase_en),
-        botaoMicrofone(`frase:${id}`, r.frase_en),
+        botaoMicrofone(`frase:${id}`, r.frase_en, { dicaDoTutor: dicasDosTrechos(r.trechos) }),
         botaoRepetir(`frase:${id}`, r.frase_en),
         botaoAudio(`frase:${id}`, r.frase_en, 'Ouvir a frase inteira', true),
       ),

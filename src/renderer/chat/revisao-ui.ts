@@ -3,6 +3,8 @@ import type { ItemPalavra, RespostaRevisao } from '../../shared/tipos';
 import { api } from '../comum/api';
 import { avisar } from '../comum/aviso';
 import { botaoAudio } from '../comum/botao-audio';
+import { botaoMicrofone } from '../comum/controle-microfone';
+import { botaoRepetir } from '../comum/controle-repetir';
 import { h } from '../comum/dom';
 import { icone } from '../comum/icones';
 import { palavras } from './palavras-store';
@@ -100,7 +102,13 @@ export function criarRevisao(aoSair: () => void): Revisao {
     acoes.append(mostrar);
     return [
       ...topo(`${pos + 1} de ${total}`, ((pos + 1) / total) * 100),
-      h('div', { class: 'rev-cartao' }, termo, h('div', { class: 'rev-audio' }, botaoAudio(`rev:${item.id}`, item.termo, `Ouvir: ${item.termo}`, true)), dica, detalhe),
+      h('div', { class: 'rev-cartao' }, termo, h(
+        'div',
+        { class: 'rev-audio' },
+        botaoMicrofone(`rev:${item.id}`, item.termo),
+        botaoAudio(`rev:${item.id}`, item.termo, `Ouvir: ${item.termo}`, true),
+        botaoRepetir(`rev:${item.id}`, item.termo),
+      ), dica, detalhe),
       acoes,
     ];
   }

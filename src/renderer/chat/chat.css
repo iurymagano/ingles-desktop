@@ -760,6 +760,11 @@ mark.novo {
   justify-content: space-between;
   padding-left: 4px;
 }
+.conv-linha-acoes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
 .nova {
   display: flex;
   align-items: center;
@@ -835,7 +840,7 @@ mark.novo {
   font-size: 15px;
   line-height: 1.45;
 }
-.bolha-parceiro span {
+.bolha-parceiro > span {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -1066,9 +1071,20 @@ mark.novo {
   font-weight: 700;
   overflow-wrap: anywhere;
 }
+.rev-audio {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
 .rev-audio .au.grande {
   width: 46px;
   height: 46px;
+}
+.rev-audio .mc,
+.rev-audio .rp {
+  width: 34px;
+  height: 34px;
 }
 .rev-dica,
 .rev-fonte {

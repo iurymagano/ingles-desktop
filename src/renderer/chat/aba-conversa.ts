@@ -1,10 +1,13 @@
 import type { AjudaConversa, CorrecaoConversa, MensagemConversa, RespostaConversa, ResultadoConversa, Tema } from '../../shared/tipos';
 import { api } from '../comum/api';
 import { botaoAudio } from '../comum/botao-audio';
+import { botaoMicrofone } from '../comum/controle-microfone';
+import { botaoRepetir } from '../comum/controle-repetir';
+import { botaoVelocidade } from '../comum/controle-velocidade';
 import { h } from '../comum/dom';
 import { icone } from '../comum/icones';
 import { ERRO_DESCONHECIDO, blocoErro, pensando } from './erro';
-import { linhaTrecho } from './trecho';
+import { dicasDosTrechos, linhaTrecho } from './trecho';
 
 const TEMAS: ReadonlyArray<{ id: Tema; nome: string; descricao: string }> = [
   { id: 'livre', nome: 'Livre', descricao: 'Qualquer assunto do dia a dia' },
@@ -63,7 +66,7 @@ export function criarAbaConversa(): AbaConversa {
   const topo = h(
     'div',
     { class: 'conv-topo' },
-    h('div', { class: 'conv-linha' }, h('span', { class: 'sec' }, 'Tema'), nova),
+    h('div', { class: 'conv-linha' }, h('span', { class: 'sec' }, 'Tema'), h('div', { class: 'conv-linha-acoes' }, botaoVelocidade(), nova)),
     h('div', { class: 'chips', role: 'radiogroup', 'aria-label': 'Tema da conversa' }, ...chips),
   );
   const feed = h('div', { class: 'feed', role: 'log', 'aria-live': 'polite', 'aria-label': 'Conversa com o parceiro' });
@@ -214,7 +217,18 @@ export function criarAbaConversa(): AbaConversa {
     return h(
       'div',
       { class: 'parceiro' },
-      h('div', { class: 'bolha-parceiro' }, h('span', { lang: 'en' }, r.parceiro_en), botaoAudio(`conv:${n}:fala`, r.parceiro_en, 'Ouvir a fala do parceiro')),
+      h(
+        'div',
+        { class: 'bolha-parceiro' },
+        h('span', { lang: 'en' }, r.parceiro_en),
+        h(
+          'div',
+          { class: 'acts' },
+          botaoMicrofone(`conv:${n}:fala`, r.parceiro_en),
+          botaoRepetir(`conv:${n}:fala`, r.parceiro_en),
+          botaoAudio(`conv:${n}:fala`, r.parceiro_en, 'Ouvir a fala do parceiro'),
+        ),
+      ),
       ver,
       traducao,
     );
@@ -225,7 +239,18 @@ export function criarAbaConversa(): AbaConversa {
       'div',
       { class: 'cartao', 'data-cartao': 'correcao' },
       h('div', { class: 'cartao-rotulo' }, 'Mais natural'),
-      h('div', { class: 'cartao-frase' }, h('b', { lang: 'en' }, c.frase_en), botaoAudio(`conv:${n}:corr`, c.frase_en, 'Ouvir a frase corrigida')),
+      h(
+        'div',
+        { class: 'cartao-frase' },
+        h('b', { lang: 'en' }, c.frase_en),
+        h(
+          'div',
+          { class: 'acts' },
+          botaoMicrofone(`conv:${n}:corr`, c.frase_en),
+          botaoRepetir(`conv:${n}:corr`, c.frase_en),
+          botaoAudio(`conv:${n}:corr`, c.frase_en, 'Ouvir a frase corrigida'),
+        ),
+      ),
       h('p', { class: 'cartao-porque' }, c.porque_pt),
     );
   }
@@ -239,7 +264,13 @@ export function criarAbaConversa(): AbaConversa {
         'div',
         { class: 'cartao-frase' },
         h('span', { class: 'cartao-ajuda-t' }, h('b', { lang: 'en' }, a.frase_en), ' ', h('em', null, `= ${a.traducao_pt}`)),
-        botaoAudio(`conv:${n}:ajuda`, a.frase_en, 'Ouvir a frase inteira'),
+        h(
+          'div',
+          { class: 'acts' },
+          botaoMicrofone(`conv:${n}:ajuda`, a.frase_en, { dicaDoTutor: dicasDosTrechos(a.trechos) }),
+          botaoRepetir(`conv:${n}:ajuda`, a.frase_en),
+          botaoAudio(`conv:${n}:ajuda`, a.frase_en, 'Ouvir a frase inteira'),
+        ),
       ),
       ...a.trechos.map((t, i) => linhaTrecho(t, `conv:${n}:trecho:${i}`, mensagem || a.frase_en)),
     );
