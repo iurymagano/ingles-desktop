@@ -51,6 +51,8 @@ mac:
     CFBundleDisplayName: Inglês Desktop
     # App de barra de menus: não aparece no Dock nem no seletor de apps.
     LSUIElement: true
+    # Texto do pedido de permissão do microfone (treino de pronúncia). Sem ele o macOS nega sem perguntar.
+    NSMicrophoneUsageDescription: O Inglês Desktop usa o microfone só quando você toca no botão de treinar a pronúncia. O áudio é reconhecido no seu computador e não é enviado para a internet.
 dmg:
   title: Ingles Desktop
 
