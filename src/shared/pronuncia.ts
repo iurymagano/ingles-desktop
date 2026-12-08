@@ -159,9 +159,9 @@ function palavrasDoToken(token: string): string[] {
   for (const pedaco of t.split(/[\s\-‐-―/]+/)) {
     // Mantém letras, dígitos, apóstrofo e ponto decimal entre dígitos.
     const limpo = pedaco
-      .replace(/(\d)\.(?=\d)/g, '$1\u0000')
-      .replace(/[^\p{L}\p{N}'\u0000]/gu, '')
-      .replace(/\u0000/g, '.')
+      .replace(/(\d)\.(?=\d)/g, '$1\uE000')
+      .replace(/[^\p{L}\p{N}'\uE000]/gu, '')
+      .replace(/\uE000/g, '.')
       .replace(/^'+|'+$/g, '');
     saida.push(...expandirPalavra(limpo));
   }
