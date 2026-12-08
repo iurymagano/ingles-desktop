@@ -27,6 +27,7 @@ const PADRAO: PreferenciasArquivo = {
   velocidade: 1,
   vozKokoro: 'af_heart',
   fundoSolido: false,
+  palavrasAuto: true,
 };
 
 type SegredosArquivo = Partial<Record<CampoSegredo, string>>; // valores em base64 do texto cifrado
@@ -52,7 +53,8 @@ function normalizarPreferencias(bruto: unknown): PreferenciasArquivo {
       ? Math.round(limitar(o.velocidade, VELOCIDADE_MIN, VELOCIDADE_MAX) * 100) / 100
       : PADRAO.velocidade;
   const vozKokoro = VOZES_KOKORO.some((v) => v.id === o.vozKokoro) ? (o.vozKokoro as string) : PADRAO.vozKokoro;
-  return { versao: 1, modelo, voz, velocidade, vozKokoro, fundoSolido: o.fundoSolido === true };
+  // Ligado por padrão: só desliga quando o valor guardado é exatamente `false`.
+  return { versao: 1, modelo, voz, velocidade, vozKokoro, fundoSolido: o.fundoSolido === true, palavrasAuto: o.palavrasAuto !== false };
 }
 
 function vazio(s: string | undefined): string | null {
@@ -149,6 +151,9 @@ export class ConfigMain {
   get fundoSolido(): boolean {
     return this.prefs.fundoSolido;
   }
+  get palavrasAuto(): boolean {
+    return this.prefs.palavrasAuto;
+  }
   get criptoDisponivel(): boolean {
     return this.cofre.disponivel();
   }
@@ -201,6 +206,7 @@ export class ConfigMain {
       velocidade: this.prefs.velocidade,
       vozKokoro: this.prefs.vozKokoro,
       fundoSolido: this.prefs.fundoSolido,
+      palavrasAuto: this.prefs.palavrasAuto,
       chaveClaude: this.obterChaveClaude() ? 'configurada' : 'nao-configurada',
       chaveClaudeOrigem: this.origemChaveClaude(),
       fishChave: this.obterFishChave() ? 'configurada' : 'nao-configurada',

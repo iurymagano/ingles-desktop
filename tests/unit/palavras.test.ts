@@ -139,6 +139,65 @@ describe('RepositorioPalavras', () => {
   });
 });
 
+describe('RepositorioPalavras: revisão, lote e migração', () => {
+  const relogio = (d: Date) => () => d;
+  const HOJE = new Date(2026, 11, 7, 12, 0, 0);
+
+  it('palavra nova entra com a primeira revisão para amanhã e sobrevive a reabrir', () => {
+    const r = new RepositorioPalavras(dir, relogio(HOJE));
+    const { item } = r.salvar(nova('Nice'));
+    expect(item.revisao).toEqual({ proxima: '2026-12-08', nivel: 0 });
+    const r2 = new RepositorioPalavras(dir, relogio(HOJE));
+    expect(r2.listar()[0]?.revisao).toEqual({ proxima: '2026-12-08', nivel: 0 });
+    expect(JSON.parse(readFileSync(join(dir, 'palavras.json'), 'utf8')).versao).toBe(2);
+  });
+
+  it('salvarLote não duplica (caixa, espaços), conta só as novas e grava uma vez', () => {
+    const r = new RepositorioPalavras(dir, relogio(HOJE));
+    r.salvar(nova('The check'));
+    const antes = r.listar().length;
+    const novos = r.salvarLote('Could I have the check?', [
+      { termo: 'Could I have', traducao: 'Posso pedir' },
+      { termo: '  the   CHECK ', traducao: 'a conta' },
+      { termo: 'Could I have', traducao: 'de novo' },
+      { termo: '', traducao: 'vazio' },
+    ]);
+    expect(novos).toBe(1);
+    expect(r.listar()).toHaveLength(antes + 1);
+    expect(r.salvarLote('x', [{ termo: 'could i have', traducao: 'y' }])).toBe(0);
+  });
+
+  it('revisar grava a nova agenda; id desconhecido devolve null', () => {
+    const r = new RepositorioPalavras(dir, relogio(HOJE));
+    const { item } = r.salvar(nova('Nice'));
+    const novo = r.revisar(item.id, 'sabia');
+    expect(novo?.revisao).toMatchObject({ proxima: '2026-12-08', nivel: 1, ultimaResposta: 'sabia' });
+    expect(new RepositorioPalavras(dir, relogio(HOJE)).listar()[0]?.revisao.nivel).toBe(1);
+    expect(r.revisar('nao-existe', 'sabia')).toBeNull();
+  });
+
+  it('migra o arquivo da versão 1 sem perder nada: todas vencem hoje e fica uma cópia', () => {
+    const v1 = {
+      versao: 1,
+      itens: [
+        { id: 'a', termo: 'Nice', traducao: 'Legal', fraseOrigem: 'Nice!', criadoEm: '2026-12-01T10:00:00.000Z' },
+        { id: 'b', termo: 'Check', traducao: 'Conta', fraseOrigem: '', criadoEm: '2026-12-02T10:00:00.000Z' },
+      ],
+    };
+    writeFileSync(join(dir, 'palavras.json'), JSON.stringify(v1));
+    const r = new RepositorioPalavras(dir, relogio(HOJE));
+    expect(r.listar().map((i) => i.id)).toEqual(['a', 'b']);
+    expect(r.listar().every((i) => i.revisao.proxima === '2026-12-07' && i.revisao.nivel === 0)).toBe(true);
+    const disco = JSON.parse(readFileSync(join(dir, 'palavras.json'), 'utf8'));
+    expect(disco.versao).toBe(2);
+    expect(disco.itens[0].revisao).toEqual({ proxima: '2026-12-07', nivel: 0 });
+    expect(JSON.parse(readFileSync(join(dir, 'palavras.v1.json'), 'utf8'))).toEqual(v1);
+    // abrir de novo não migra outra vez nem muda nada
+    const r2 = new RepositorioPalavras(dir, relogio(new Date(2026, 11, 20)));
+    expect(r2.listar()[0]?.revisao.proxima).toBe('2026-12-07');
+  });
+});
+
 describe('texto compartilhado', () => {
   it('chaveDoTermo', () => {
     expect(chaveDoTermo('  Hello,  World!! ')).toBe('hello, world');
@@ -148,7 +207,7 @@ describe('texto compartilhado', () => {
     expect(normalizarBusca('  Você  Está ÓTIMO ')).toBe('voce esta otimo');
   });
   it('filtrarPalavras sem consulta devolve tudo', () => {
-    const itens = [{ id: '1', termo: 'a', traducao: 'b', fraseOrigem: 'c', criadoEm: '' }];
+    const itens = [{ id: '1', termo: 'a', traducao: 'b', fraseOrigem: 'c', criadoEm: '', revisao: { proxima: '2026-01-01', nivel: 0 } }];
     expect(filtrarPalavras(itens, '  ')).toHaveLength(1);
   });
 });

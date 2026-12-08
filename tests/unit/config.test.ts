@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -110,6 +110,23 @@ describe('ConfigMain: preferências', () => {
     c.salvarPreferencias({ voz: 'sistema', velocidade: 0.85, vozKokoro: 'am_michael', fundoSolido: true });
     const c2 = new ConfigMain({ dir, cofre: cofreDeTeste(), env: {} });
     expect(c2.publica()).toMatchObject({ voz: 'sistema', velocidade: 0.85, vozKokoro: 'am_michael', fundoSolido: true });
+  });
+});
+
+describe('ConfigMain: palavras automáticas', () => {
+  it('vem ligada por padrão, desliga, persiste e volta a ligar', () => {
+    const c = new ConfigMain({ dir, cofre: cofreDeTeste(), env: {} });
+    expect(c.palavrasAuto).toBe(true);
+    expect(c.publica().palavrasAuto).toBe(true);
+    c.salvarPreferencias({ palavrasAuto: false });
+    expect(new ConfigMain({ dir, cofre: cofreDeTeste(), env: {} }).palavrasAuto).toBe(false);
+    c.salvarPreferencias({ palavrasAuto: true });
+    expect(new ConfigMain({ dir, cofre: cofreDeTeste(), env: {} }).palavrasAuto).toBe(true);
+  });
+
+  it('arquivo de preferências antigo, sem o campo, fica ligado', () => {
+    writeFileSync(join(dir, 'preferencias.json'), JSON.stringify({ versao: 1, voz: 'sistema' }));
+    expect(new ConfigMain({ dir, cofre: cofreDeTeste(), env: {} }).palavrasAuto).toBe(true);
   });
 });
 
