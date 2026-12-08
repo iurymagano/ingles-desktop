@@ -4,6 +4,8 @@ import { textoEtiquetaVoz } from '../../shared/rotulos';
 import type { StatusVoz } from '../../shared/tipos';
 import { api } from '../comum/api';
 import { player } from '../comum/audio';
+import { fecharMicrofone } from '../comum/controle-microfone';
+import { pararLoopAtual } from '../comum/controle-repetir';
 import { h } from '../comum/dom';
 import { icone } from '../comum/icones';
 import { estado } from '../comum/estado';
@@ -27,6 +29,9 @@ async function iniciar(): Promise<void> {
   let montada = false;
   let adiado: string | null = null;
   const explicarAgora = (texto: string): void => {
+    // O atalho vale de qualquer aba: some o treino/loop que estava aberto e volta para o Chat.
+    fecharMicrofone();
+    pararLoopAtual();
     irPara('chat');
     abaChat.explicar(texto);
   };

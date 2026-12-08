@@ -13,12 +13,14 @@ Qualquer trecho ou exemplo pode ser salvo na aba **Palavras**, uma lista pessoal
 
 Para treinar a fala:
 
-- **Velocidade**: o botão `0,85x` ao lado do áudio muda o ritmo da voz (0,5x a 1,25x) e a pausa do
-  "Ouvir todas".
+- **Velocidade**: o botão `0,85x` muda o ritmo da voz (0,5x a 1,25x) e a pausa do "Ouvir todas".
+  Fica no chat, no topo da Conversa e na aba Palavras.
 - **Repetir**: o ícone de repetir toca a frase 3, 5 ou 10 vezes, com uma pausa depois de cada uma
   para você repetir em voz alta.
 - **Microfone**: você fala a frase, o app transcreve no seu computador e mostra palavra por palavra o
   que saiu certo, com dicas para brasileiros. Veja "Treino de pronúncia com o microfone".
+  O microfone e o repetir aparecem ao lado do áudio na frase, nos trechos e nos exemplos do chat, nas
+  falas do parceiro e nos cartões "Mais natural" e "Ajuda" da Conversa e na revisão de palavras.
 - **Atalho global**: copie um texto em qualquer app e aperte `Option + Command + E` (macOS) ou
   `Ctrl + Alt + E` (Windows e Linux); o chat abre e explica o que você copiou.
 
@@ -78,7 +80,7 @@ o app só mostra "configurada" ou "não configurada".
 | --- | --- |
 | Abrir o chat | Item "Abrir chat" do menu da bandeja; no Windows, também o clique no ícone |
 | Explicar o texto copiado | Copie o texto e use o atalho global: `Option + Command + E` (macOS) ou `Ctrl + Alt + E` (Windows e Linux). Sem nada copiado, o atalho só abre o chat. Dá para trocar a combinação nas Preferências |
-| Velocidade da voz | Botão `0,85x` ao lado do áudio (vale para o chat e para a aba Palavras) |
+| Velocidade da voz | Botão `0,85x` (no chat, no topo da Conversa e na aba Palavras; vale para o app todo) |
 | Repetir a frase | Ícone de repetir ao lado do áudio: toca 3, 5 ou 10 vezes, com pausa para você repetir |
 | Treinar a pronúncia | Botão do microfone ao lado do áudio: fale a frase e veja a comparação |
 | Enviar a frase | `Enter` |
@@ -136,7 +138,8 @@ O botão do microfone grava o que você diz (até 10 segundos), reconhece a fala
 com o Whisper (`whisper-base.en`, quantizado, cerca de 80 MB) e compara com a frase palavra por
 palavra: verde para o que saiu certo, vermelho para o que soou diferente (com o que foi ouvido),
 a nota ("6 de 7") e dicas para brasileiros nos erros comuns (o "th", o "h" inicial, o "-ng" final,
-a vogal extra no fim de palavra etc.).
+a vogal extra no fim de palavra etc.). Quando o tutor já deu uma dica para o trecho (a linha laranja
+"dica: ..."), o resultado não repete o que ela diz: só aparecem as dicas de outros assuntos.
 
 - O áudio **não sai do computador** e não é gravado em disco: fica na memória até o reconhecimento.
 - O modelo é baixado uma vez, na primeira vez em que você usa o microfone (cerca de 5 s numa conexão

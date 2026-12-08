@@ -7,5 +7,6 @@ export async function print(pagina: Page, nome: string): Promise<void> {
   const pasta = process.env.INGLES_PRINTS;
   if (!pasta) return;
   mkdirSync(pasta, { recursive: true });
+  await pagina.waitForTimeout(350); // deixa as transições (aba, painel) terminarem
   await pagina.screenshot({ path: join(pasta, `${nome}.png`) });
 }

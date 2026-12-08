@@ -61,7 +61,7 @@ test('com texto copiado: abre o chat e explica o texto como se tivesse sido digi
 });
 
 test('com a bolinha ligada: o atalho traz o chat de volta e explica', async () => {
-  await s.chat.getByRole('switch', { name: 'Modo bolinha' }).click();
+  await s.chat.getByRole('button', { name: 'Minimizar para a bolinha' }).click();
   await expect.poll(chatVisivel).toBe(false);
   await copiar('nice to meet you');
   await apertar(PADRAO);
