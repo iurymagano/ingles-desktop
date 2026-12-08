@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dicaDaPalavra, dicasDaFala, regraDaPalavra } from '../../src/shared/dicas-fala';
+import { dicaDaPalavra, dicaJaCoberta, dicasDaFala, regraDaPalavra } from '../../src/shared/dicas-fala';
 
 describe('dicaDaPalavra', () => {
   it('palavras com dica própria usam o texto feito à mão', () => {
@@ -79,5 +79,38 @@ describe('dicasDaFala', () => {
   it('pula palavras sem dica e dicas repetidas', () => {
     const dicas = dicasDaFala([{ texto: 'go' }, { texto: 'think' }, { texto: 'thing' }]);
     expect(dicas.map((d) => d.palavra)).toEqual(['think']);
+  });
+});
+
+describe('dicas do tutor e dicas locais não se repetem', () => {
+  const erradas = [{ texto: 'the', ouvido: 'de' }, { texto: 'working', ouvido: 'walking' }];
+
+  it('sem dica do tutor, a tabela local diz tudo (como antes)', () => {
+    expect(dicasDaFala(erradas).map((d) => d.palavra)).toEqual(['the', 'working']);
+    expect(dicasDaFala(erradas, 3, '   ').map((d) => d.palavra)).toEqual(['the', 'working']);
+  });
+
+  it('a dica do tutor que cita a própria palavra cala a local dessa palavra', () => {
+    const tutor = 'O "or" de "working" é um som de "ér", não abra o "o".';
+    expect(dicasDaFala(erradas, 3, tutor).map((d) => d.palavra)).toEqual(['the']);
+  });
+
+  it('a dica do tutor sobre o mesmo som ("th") cala a local do "the", mas não a de outra palavra', () => {
+    const tutor = 'No "th" de "the", a ponta da língua encosta nos dentes de cima.';
+    expect(dicasDaFala(erradas, 3, tutor).map((d) => d.palavra)).toEqual(['working']);
+  });
+
+  it('o mesmo assunto vale mesmo com acento e maiúsculas, e sem aspas para o som', () => {
+    expect(dicaJaCoberta('think', dicaDaPalavra('think') ?? '', 'TH sem voz: língua entre os dentes.')).toBe(true);
+    expect(dicaJaCoberta('wanted', dicaDaPalavra('wanted') ?? '', 'Fale o ÉR de "work".')).toBe(false);
+  });
+
+  it('dica do tutor sobre outra coisa não esconde a local', () => {
+    const tutor = 'O "l" de "could" é mudo.';
+    expect(dicasDaFala([{ texto: 'working', ouvido: 'walking' }], 3, tutor).map((d) => d.palavra)).toEqual(['working']);
+  });
+
+  it('uma palavra curta dentro de outra não conta como citada ("he" não está em "the")', () => {
+    expect(dicaJaCoberta('he', 'qualquer', 'No "th" de "the" a língua encosta nos dentes.')).toBe(false);
   });
 });

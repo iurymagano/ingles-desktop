@@ -29,19 +29,27 @@ export function fecharMicrofone(): void {
   sessaoAtual?.fechar();
 }
 
+export interface OpcoesMicrofone {
+  /**
+   * Dica(s) do tutor já visíveis na tela para este texto (a `dica_br` do trecho). A tabela local de
+   * dicas do resultado não repete o que elas já dizem.
+   */
+  dicaDoTutor?: string | undefined;
+}
+
 /**
  * Botão do microfone: abre o painel "Fale", grava a pronúncia e mostra palavra por palavra o que
  * saiu certo. Vai ao lado de qualquer botão de áudio; `idAudio` é o mesmo do botão de áudio
  * (o "Ouvir de novo" acende ele) e `texto` é a frase em inglês que o aluno deve falar.
  */
-export function botaoMicrofone(idAudio: string, texto: string): HTMLButtonElement {
+export function botaoMicrofone(idAudio: string, texto: string, opcoes: OpcoesMicrofone = {}): HTMLButtonElement {
   const rotulo = `Treinar a pronúncia: ${texto}`;
   const botao = h(
     'button',
     { class: 'mc', type: 'button', 'data-mic-id': idAudio, 'aria-label': rotulo, title: rotulo, 'aria-haspopup': 'dialog' },
     icone('mic'),
   );
-  botao.addEventListener('click', () => abrir(botao, idAudio, texto));
+  botao.addEventListener('click', () => abrir(botao, idAudio, texto, opcoes));
   return botao;
 }
 
@@ -50,7 +58,7 @@ function nivelParaAltura(nivel: number): number {
   return ALTURA_MIN_PX + v * (ALTURA_MAX_PX - ALTURA_MIN_PX);
 }
 
-function abrir(botao: HTMLButtonElement, idAudio: string, texto: string): void {
+function abrir(botao: HTMLButtonElement, idAudio: string, texto: string, opcoes: OpcoesMicrofone): void {
   if (sessaoAtual) return;
   // Nada de som concorrendo com o microfone.
   pararLoopAtual();
@@ -219,7 +227,11 @@ function abrir(botao: HTMLButtonElement, idAudio: string, texto: string): void {
       const nota = ok ? null : h('small', { class: 'ms-ouvi', 'aria-hidden': 'true' }, p.estado === 'faltou' ? 'não ouvi' : `ouvi: ${p.ouvido ?? ''}`);
       return h('span', { class: 'ms-p', role: 'listitem' }, chip, nota);
     });
-    const dicas = dicasDaFala(c.palavras.filter((p) => p.estado !== 'certa'));
+    const dicas = dicasDaFala(
+      c.palavras.filter((p) => p.estado !== 'certa'),
+      3,
+      opcoes.dicaDoTutor,
+    );
     const ouvirBtn = h(
       'button',
       { class: 'ms-btn ms-sec', type: 'button', onclick: () => void alternar(idAudio, texto) },

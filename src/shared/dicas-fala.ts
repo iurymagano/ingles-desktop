@@ -182,16 +182,54 @@ export interface DicaDaFala {
   texto: string;
 }
 
-/** Até `max` dicas para as palavras erradas (uma por palavra, sem repetir a mesma dica). */
+const semAcento = (t: string): string => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/** Sons que as dicas costumam citar sem aspas ("th com voz", "o ng final"). */
+const SONS_SOLTOS = /\b(th|ng|sh|ch|ed|tion)\b/g;
+
+/**
+ * Os "assuntos" de uma dica: o que ela cita entre aspas ("h", "or", "-ed") e os sons soltos (th, ng...).
+ * Serve para saber se duas dicas falam da mesma coisa, sem depender de o texto ser igual.
+ */
+function assuntosDaDica(texto: string): Set<string> {
+  const t = semAcento(texto);
+  const saida = new Set<string>();
+  for (const m of t.matchAll(/"([^"]{1,10})"/g)) {
+    const frag = (m[1] ?? '').replace(/[^a-z]/g, '');
+    if (frag) saida.add(frag);
+  }
+  for (const m of t.matchAll(SONS_SOLTOS)) if (m[1]) saida.add(m[1]);
+  return saida;
+}
+
+/**
+ * A dica do tutor (já na tela, na linha do trecho) já cobre esta palavra? Sim quando ela cita a própria
+ * palavra ou o mesmo som entre aspas. Aí a tabela local cala: o mesmo conselho não aparece duas vezes.
+ */
+export function dicaJaCoberta(palavra: string, dicaLocal: string, dicaTutor: string): boolean {
+  if (!dicaTutor.trim()) return false;
+  const alvo = semAcento(palavra).replace(/[^a-z']/g, '');
+  const tutor = semAcento(dicaTutor);
+  if (alvo.length >= 2 && new RegExp(`(^|[^a-z'])${alvo}($|[^a-z'])`).test(tutor)) return true;
+  const doTutor = assuntosDaDica(dicaTutor);
+  for (const a of assuntosDaDica(dicaLocal)) if (doTutor.has(a)) return true;
+  return false;
+}
+
+/**
+ * Até `max` dicas para as palavras erradas (uma por palavra, sem repetir a mesma dica).
+ * `dicaDoTutor` é o texto que o tutor já mostrou para esta frase: dicas sobre o mesmo assunto ficam de fora.
+ */
 export function dicasDaFala(
   erradas: ReadonlyArray<{ texto: string; ouvido?: string | undefined }>,
   max = 3,
+  dicaDoTutor = '',
 ): DicaDaFala[] {
   const vistas = new Set<string>();
   const saida: DicaDaFala[] = [];
   for (const e of erradas) {
     const texto = dicaDaPalavra(e.texto, e.ouvido);
     if (!texto || vistas.has(texto)) continue;
+    if (dicaJaCoberta(e.texto, texto, dicaDoTutor)) continue;
     vistas.add(texto);
     saida.push({ palavra: e.texto.replace(/^[^\p{L}']+|[^\p{L}']+$/gu, ''), texto });
     if (saida.length >= max) break;
