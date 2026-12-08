@@ -1,9 +1,26 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
-import type { ResultadoTutor } from '../../shared/tipos';
-import { ERRO_ENTRADA, ERRO_RECUSA, ERRO_RESPOSTA, ERRO_SEM_CHAVE, mapearErro } from './erros';
+import type { z } from 'zod';
+import type { PedidoConversa, Resultado, ResultadoConversa, ResultadoCorrecao, ResultadoTutor } from '../../shared/tipos';
+import { ERRO_ENTRADA, ERRO_ENTRADA_CORRECAO, ERRO_RECUSA, ERRO_RESPOSTA, ERRO_SEM_CHAVE, mapearErro } from './erros';
 import { EsquemaSaidaApi, normalizarEntrada, validarResposta } from './esquema';
-import { PROMPT_SISTEMA, montarMensagemUsuario } from './prompt';
+import {
+  EsquemaConversaApi,
+  EsquemaCorrecaoApi,
+  mensagensParaApi,
+  normalizarPedidoConversa,
+  normalizarTextoCorrecao,
+  validarConversa,
+  validarCorrecao,
+} from './esquema-conversa';
+import {
+  PROMPT_CONVERSA,
+  PROMPT_CORRECAO,
+  PROMPT_SISTEMA,
+  montarMensagemConversa,
+  montarMensagemCorrecao,
+  montarMensagemUsuario,
+} from './prompt';
 import { registrarSegredo, resumoSeguroDeErro } from './sanitizar';
 
 export const MODELO_PADRAO = 'claude-sonnet-5-5';
@@ -34,18 +51,30 @@ export function aceitaEffort(modelo: string): boolean {
   return /^claude-[a-z]+-5(?:-|$)/.test(modelo);
 }
 
-export function montarParametros(modelo: string, entrada: string): Anthropic.MessageCreateParamsNonStreaming {
+function parametros(modelo: string, system: string, mensagem: string, formato: z.ZodType): Anthropic.MessageCreateParamsNonStreaming {
   const params: Anthropic.MessageCreateParamsNonStreaming = {
     model: modelo,
     max_tokens: MAX_TOKENS,
-    system: PROMPT_SISTEMA,
-    messages: [{ role: 'user', content: montarMensagemUsuario(entrada) }],
-    output_config: { format: zodOutputFormat(EsquemaSaidaApi) },
+    system,
+    messages: [{ role: 'user', content: mensagem }],
+    output_config: { format: zodOutputFormat(formato) },
   };
   if (aceitaEffort(modelo)) {
     params.output_config = { ...params.output_config, effort: 'low' };
   }
   return params;
+}
+
+export function montarParametros(modelo: string, entrada: string): Anthropic.MessageCreateParamsNonStreaming {
+  return parametros(modelo, PROMPT_SISTEMA, montarMensagemUsuario(entrada), EsquemaSaidaApi);
+}
+
+export function montarParametrosConversa(modelo: string, p: PedidoConversa): Anthropic.MessageCreateParamsNonStreaming {
+  return parametros(modelo, PROMPT_CONVERSA, montarMensagemConversa(p.tema, mensagensParaApi(p)), EsquemaConversaApi);
+}
+
+export function montarParametrosCorrecao(modelo: string, texto: string): Anthropic.MessageCreateParamsNonStreaming {
+  return parametros(modelo, PROMPT_CORRECAO, montarMensagemCorrecao(texto), EsquemaCorrecaoApi);
 }
 
 function textoDaResposta(content: Pick<Anthropic.Message, 'content'>['content']): string {
@@ -56,11 +85,9 @@ function textoDaResposta(content: Pick<Anthropic.Message, 'content'>['content'])
     .trim();
 }
 
-export async function perguntarAoClaude(entradaBruta: string, deps: DepsClaude): Promise<ResultadoTutor> {
+/** Uma chamada ao Claude com saída estruturada: chave, erros amigáveis e validação local. */
+async function chamar<T>(deps: DepsClaude, params: (modelo: string) => Anthropic.MessageCreateParamsNonStreaming, validar: (json: unknown) => T | null): Promise<Resultado<T>> {
   const log = deps.log ?? ((l: string) => console.error(l));
-  const entrada = normalizarEntrada(entradaBruta);
-  if (!entrada) return { ok: false, erro: ERRO_ENTRADA };
-
   const chave = deps.obterChave();
   if (!chave) return { ok: false, erro: ERRO_SEM_CHAVE };
   registrarSegredo(chave);
@@ -68,7 +95,7 @@ export async function perguntarAoClaude(entradaBruta: string, deps: DepsClaude):
   const modelo = deps.obterModelo().trim() || MODELO_PADRAO;
   try {
     const cliente = (deps.criarCliente ?? clientePadrao)(chave);
-    const resposta = await cliente.messages.create(montarParametros(modelo, entrada));
+    const resposta = await cliente.messages.create(params(modelo));
 
     if (resposta.stop_reason === 'refusal') return { ok: false, erro: ERRO_RECUSA };
     if (resposta.stop_reason === 'max_tokens') {
@@ -84,7 +111,7 @@ export async function perguntarAoClaude(entradaBruta: string, deps: DepsClaude):
       log('[tutor] a resposta não é JSON');
       return { ok: false, erro: ERRO_RESPOSTA };
     }
-    const validada = validarResposta(json);
+    const validada = validar(json);
     if (!validada) {
       log('[tutor] a resposta não passou na validação do esquema');
       return { ok: false, erro: ERRO_RESPOSTA };
@@ -94,4 +121,23 @@ export async function perguntarAoClaude(entradaBruta: string, deps: DepsClaude):
     log(`[tutor] falha: ${resumoSeguroDeErro(erro)}`);
     return { ok: false, erro: mapearErro(erro) };
   }
+}
+
+export async function perguntarAoClaude(entradaBruta: string, deps: DepsClaude): Promise<ResultadoTutor> {
+  const entrada = normalizarEntrada(entradaBruta);
+  if (!entrada) return { ok: false, erro: ERRO_ENTRADA };
+  return chamar(deps, (m) => montarParametros(m, entrada), validarResposta);
+}
+
+/** Uma chamada por mensagem: devolve a fala do parceiro, a tradução e, se couber, a correção ou a ajuda. */
+export async function conversarComClaude(pedidoBruto: unknown, deps: DepsClaude): Promise<ResultadoConversa> {
+  const pedido = normalizarPedidoConversa(pedidoBruto);
+  if (!pedido) return { ok: false, erro: ERRO_ENTRADA };
+  return chamar(deps, (m) => montarParametrosConversa(m, pedido), validarConversa);
+}
+
+export async function corrigirComClaude(textoBruto: string, deps: DepsClaude): Promise<ResultadoCorrecao> {
+  const texto = normalizarTextoCorrecao(textoBruto);
+  if (!texto) return { ok: false, erro: ERRO_ENTRADA_CORRECAO };
+  return chamar(deps, (m) => montarParametrosCorrecao(m, texto), validarCorrecao);
 }

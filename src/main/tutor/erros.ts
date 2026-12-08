@@ -13,6 +13,12 @@ export const ERRO_ENTRADA: ErroTutor = {
   tentarDeNovo: false,
 };
 
+export const ERRO_ENTRADA_CORRECAO: ErroTutor = {
+  codigo: 'entrada-invalida',
+  mensagem: 'Escreva um texto de até 1000 caracteres para eu corrigir.',
+  tentarDeNovo: false,
+};
+
 export const ERRO_RESPOSTA: ErroTutor = {
   codigo: 'resposta-invalida',
   mensagem: 'Recebi uma resposta fora do formato esperado. Tente de novo.',
