@@ -19,7 +19,9 @@
     "test": "vitest run",
     "test:e2e": "npm run build && playwright test",
     "pack": "npm run build && electron-builder --mac --dir",
-    "dist": "npm run build && electron-builder"
+    "dist": "npm run build && electron-builder",
+    "servidor:local": "npm --prefix servidor run local",
+    "servidor:test": "npm --prefix servidor run test"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
