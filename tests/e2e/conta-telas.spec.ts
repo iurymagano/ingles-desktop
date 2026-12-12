@@ -90,9 +90,10 @@ test('entrar com o código: e-mail inválido, código errado, reenvio e sucesso'
 
   // Colar com espaço e traço também vale: o app tira o que não é dígito antes do limite de 6.
   await codigo.evaluate((campo) => {
-    const dados = new DataTransfer();
-    dados.setData('text/plain', ` ${'123456'.slice(0, 3)}-${'123456'.slice(3)} `);
-    campo.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dados, bubbles: true, cancelable: true }));
+    const g = globalThis as unknown as { DataTransfer: new () => { setData(tipo: string, valor: string): void }; ClipboardEvent: new (tipo: string, init: object) => Event };
+    const dados = new g.DataTransfer();
+    dados.setData('text/plain', ' 123-456 ');
+    campo.dispatchEvent(new g.ClipboardEvent('paste', { clipboardData: dados, bubbles: true, cancelable: true }));
   });
   await expect(s.chat.getByLabel('Frase para traduzir e explicar')).toBeEnabled();
   await expect(s.chat.getByRole('heading', { name: 'Entre para usar o tutor.' })).toBeHidden();
