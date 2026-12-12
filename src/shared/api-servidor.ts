@@ -121,6 +121,13 @@ export interface RespostaPortal {
   url: string;
 }
 
+// ---------- Excluir a conta (LGPD) ----------
+
+/** `DELETE /v1/conta`: a conta e tudo o que o servidor guarda dela foram apagados, e a assinatura foi cancelada na hora. */
+export interface RespostaExcluirConta {
+  excluida: true;
+}
+
 // ---------- Erros ----------
 
 export type CodigoErroServidor =
@@ -156,4 +163,5 @@ export const ROTAS = {
   cancelar: { metodo: 'POST', caminho: '/v1/assinatura/cancelar', autenticada: true },
   portal: { metodo: 'POST', caminho: '/v1/assinatura/portal', autenticada: true },
   webhookPagamento: { metodo: 'POST', caminho: '/v1/webhooks/pagamento', autenticada: false },
+  excluirConta: { metodo: 'DELETE', caminho: '/v1/conta', autenticada: true },
 } as const;

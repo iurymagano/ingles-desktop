@@ -44,6 +44,16 @@ Os limites são provisórios e ficam num lugar só, `servidor/src/planos.ts`. Se
 - **Modelos:** as variáveis `IA_MODELO_ECONOMICO` (padrão `claude-haiku-5-5`) e `IA_MODELO_AVANCADO` (padrão `claude-sonnet-5-5`).
 - **Quando estoura:** 402 `limite_atingido`, com `erro.limite = {plano, tipo: 'dia' | 'mes', uso}`. O app mostra a mensagem e o botão Assinar.
 
+### Excluir a conta (LGPD)
+
+`DELETE /v1/conta` (autenticada, sem corpo) responde `{excluida: true}` (`RespostaExcluirConta`).
+
+- **Cancela na hora** a assinatura na Stripe, se houver, sem esperar o fim do período e sem reembolso automático. Também fecha uma página de pagamento que tenha ficado aberta.
+- **Apaga o usuário** no login (Supabase Auth) e, em cascata, a conta, as assinaturas e os contadores de uso. O e-mail deixa de existir no servidor.
+- **Se a Stripe falhar**, a conta não é apagada: a resposta é 503 `indisponivel` e a pessoa pode tentar de novo. Nesse caso nada mudou do ponto de vista dela.
+- **Depois de pronto**, o token de acesso e o de renovação deixam de valer (401 `nao_autenticado`). O app apaga a sessão do cofre e volta à tela de entrada. Entrar de novo com o mesmo e-mail abre uma conta nova, no Grátis e com o uso zerado.
+- A Stripe guarda por conta própria o cliente e o histórico de cobranças, por obrigação fiscal. O servidor não os apaga.
+
 ## Tutor
 
 | Rota | Corpo | Resposta |
