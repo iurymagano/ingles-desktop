@@ -1,6 +1,7 @@
 import type {
   Banco,
   LimitesCodigo,
+  LimiteFalhas,
   LimitesDeUso,
   RegistroAssinatura,
   RegistroConta,
@@ -14,6 +15,7 @@ export class BancoMemoria implements Banco {
   private readonly assinaturas = new Map<string, RegistroAssinatura>();
   private readonly uso = new Map<string, number>(); // `${contaId}|${dia}` -> pedidos
   private readonly tentativas = new Map<string, number[]>(); // chave -> instantes (ms)
+  private readonly falhas = new Map<string, { falhas: number; desde: number; bloqueadoAte: number | null }>();
   private readonly eventos = new Set<string>();
 
   async garantirConta(id: string, email: string): Promise<RegistroConta> {
@@ -117,6 +119,31 @@ export class BancoMemoria implements Banco {
     }
     for (const chave of unicas) this.tentativas.set(chave, [...(this.tentativas.get(chave) ?? []), t]);
     return { permitido: true, motivo: null, esperarSegundos: 0 };
+  }
+
+  async esperaDoBloqueio(chave: string, agora: Date): Promise<number> {
+    const f = this.falhas.get(chave);
+    const t = agora.getTime();
+    return f?.bloqueadoAte != null && f.bloqueadoAte > t ? segundosAte(f.bloqueadoAte, t) : 0;
+  }
+
+  async registrarFalha(chave: string, agora: Date, limite: LimiteFalhas): Promise<number> {
+    const t = agora.getTime();
+    const atual = this.falhas.get(chave);
+    if (atual?.bloqueadoAte != null && atual.bloqueadoAte > t) return segundosAte(atual.bloqueadoAte, t);
+    const janelaNova = !atual || atual.bloqueadoAte !== null || atual.desde <= t - limite.janelaSegundos * 1000;
+    const falhas = janelaNova ? 1 : atual.falhas + 1;
+    const desde = janelaNova ? t : atual.desde;
+    if (falhas >= limite.maximo) {
+      this.falhas.set(chave, { falhas, desde, bloqueadoAte: t + limite.bloqueioSegundos * 1000 });
+      return limite.bloqueioSegundos;
+    }
+    this.falhas.set(chave, { falhas, desde, bloqueadoAte: null });
+    return 0;
+  }
+
+  async limparFalhas(chave: string): Promise<void> {
+    this.falhas.delete(chave);
   }
 
   async registrarEvento(id: string): Promise<boolean> {

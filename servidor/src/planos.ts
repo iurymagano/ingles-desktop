@@ -3,7 +3,7 @@
  * para serem revistos depois de medir o custo real.
  */
 import type { Assinatura, Plano, PlanoPago, Uso } from './app-compartilhado';
-import type { LimitesCodigo, RegistroAssinatura } from './banco/interface';
+import type { LimiteFalhas, LimitesCodigo, RegistroAssinatura } from './banco/interface';
 import { proximaMeiaNoite } from './tempo';
 
 export interface LimitesDoPlano {
@@ -26,6 +26,15 @@ export const COTA_MODELO_AVANCADO = 600;
 
 /** Pedidos de código de login: no máximo 1 por minuto e 5 por hora, por e-mail e por IP. */
 export const LIMITE_CODIGO: LimitesCodigo = { porMinuto: 1, porHora: 5 };
+
+/**
+ * Código de login errado: 5 erros em 15 minutos para o mesmo e-mail bloqueiam esse e-mail por 15 minutos.
+ * Sem isso, um código de 6 dígitos poderia ser adivinhado aos poucos.
+ */
+export const LIMITE_FALHAS_ENTRAR: LimiteFalhas = { maximo: 5, janelaSegundos: 15 * 60, bloqueioSegundos: 15 * 60 };
+
+/** Renovação de sessão com token inválido: 10 erros em 15 minutos para o mesmo IP bloqueiam esse IP por 15 minutos. */
+export const LIMITE_FALHAS_RENOVAR: LimiteFalhas = { maximo: 10, janelaSegundos: 15 * 60, bloqueioSegundos: 15 * 60 };
 
 /** Com o pagamento atrasado, o plano pago vale por mais este tanto de dias, contados da primeira falha. */
 export const DIAS_CARENCIA = 7;

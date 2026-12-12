@@ -52,6 +52,13 @@ export interface LimitesCodigo {
   porHora: number;
 }
 
+/** Limite de tentativas erradas: `maximo` falhas dentro da janela bloqueiam a chave por `bloqueioSegundos`. */
+export interface LimiteFalhas {
+  maximo: number;
+  janelaSegundos: number;
+  bloqueioSegundos: number;
+}
+
 /** Armazenamento do servidor. A versão em memória serve ao modo local e aos testes; a real usa o Supabase. */
 export interface Banco {
   /** Cria a conta no plano Grátis se ainda não existe (primeiro login) e devolve o registro. */
@@ -80,6 +87,16 @@ export interface Banco {
    * se qualquer uma estoura o limite, nada é contado.
    */
   registrarTentativaCodigo(chaves: string[], agora: Date, limites: LimitesCodigo): Promise<TentativaCodigo>;
+
+  /** Segundos que faltam para a chave (já em hash) sair do bloqueio por tentativas erradas; 0 = livre. */
+  esperaDoBloqueio(chave: string, agora: Date): Promise<number>;
+  /**
+   * Conta uma tentativa errada para a chave. Ao chegar ao máximo dentro da janela, bloqueia.
+   * Devolve os segundos de bloqueio (0 = ainda livre). Chave já bloqueada: não conta e devolve o que falta.
+   */
+  registrarFalha(chave: string, agora: Date, limite: LimiteFalhas): Promise<number>;
+  /** A pessoa acertou: esquece as falhas da chave. */
+  limparFalhas(chave: string): Promise<void>;
 
   /** true se o evento de pagamento é novo; false se já foi recebido (idempotência do webhook). */
   registrarEvento(id: string): Promise<boolean>;

@@ -20,8 +20,9 @@ O login é por um código de 6 dígitos enviado ao e-mail, pelo Supabase Auth, s
    - **Toda resposta 429 `muitas_tentativas` traz o cabeçalho `Retry-After`**, com os segundos até poder tentar de novo (número inteiro, no mínimo 1). O app mostra a espera e deixa o botão desligado até lá.
 2. `POST /v1/auth/entrar {email, codigo}` responde `{sessao, conta}`.
    - Código errado ou vencido: 400 `codigo_invalido`.
+   - Depois de 5 códigos errados em 15 minutos para o mesmo e-mail, esse e-mail fica bloqueado por 15 minutos: 429 `muitas_tentativas` com `Retry-After`, mesmo que o código digitado seja o certo. Acertar o código zera a contagem. Só o código errado conta (formato inválido e falha do servidor não).
    - O primeiro login cria a conta no plano Grátis.
-3. `POST /v1/auth/renovar {tokenRenovacao}` responde `{sessao}`. O app renova perto de `expiraEm` e quando recebe 401.
+3. `POST /v1/auth/renovar {tokenRenovacao}` responde `{sessao}`. O app renova perto de `expiraEm` e quando recebe 401. Depois de 10 tokens inválidos em 15 minutos vindos do mesmo IP, esse IP fica bloqueado por 15 minutos: 429 `muitas_tentativas` com `Retry-After`. Renovação com token bom não conta.
 4. `POST /v1/auth/sair` invalida o token de renovação.
 
 No app, a sessão fica no cofre (safeStorage, a mesma criptografia da chave do Claude), nunca em arquivo aberto nem em log.

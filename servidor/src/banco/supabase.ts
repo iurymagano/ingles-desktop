@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Ciclo, PlanoPago, StatusAssinatura } from '../app-compartilhado';
 import type {
   Banco,
+  LimiteFalhas,
   LimitesCodigo,
   LimitesDeUso,
   RegistroAssinatura,
@@ -165,6 +166,29 @@ export class BancoSupabase implements Banco {
     const r = linhas[0];
     if (!r) throw new Error('banco: registrar tentativa de código sem resposta');
     return { permitido: r.permitido, motivo: r.motivo, esperarSegundos: r.espera };
+  }
+
+  async esperaDoBloqueio(chave: string, agora: Date): Promise<number> {
+    const espera = this.conferir(await this.db.rpc('espera_login', { p_chave: chave, p_agora: agora.toISOString() }), 'ler bloqueio de login');
+    return typeof espera === 'number' ? espera : 0;
+  }
+
+  async registrarFalha(chave: string, agora: Date, limite: LimiteFalhas): Promise<number> {
+    const bloqueio = this.conferir(
+      await this.db.rpc('registrar_falha_login', {
+        p_chave: chave,
+        p_agora: agora.toISOString(),
+        p_max: limite.maximo,
+        p_janela_s: limite.janelaSegundos,
+        p_bloqueio_s: limite.bloqueioSegundos,
+      }),
+      'registrar falha de login',
+    );
+    return typeof bloqueio === 'number' ? bloqueio : 0;
+  }
+
+  async limparFalhas(chave: string): Promise<void> {
+    this.conferir(await this.db.rpc('limpar_falhas_login', { p_chave: chave }), 'limpar falhas de login');
   }
 
   async registrarEvento(id: string): Promise<boolean> {

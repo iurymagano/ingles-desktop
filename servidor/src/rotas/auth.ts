@@ -2,7 +2,7 @@ import type { Hono } from 'hono';
 import { ROTAS, type RespostaCodigo, type RespostaEntrar, type RespostaRenovar } from '../app-compartilhado';
 import type { Dependencias } from '../deps';
 import { ErroApi, MENSAGENS } from '../erros';
-import { LIMITE_CODIGO } from '../planos';
+import { LIMITE_CODIGO, LIMITE_FALHAS_ENTRAR, LIMITE_FALHAS_RENOVAR } from '../planos';
 import { montarConta } from '../servicos/conta';
 import { type Ambiente, exigirLogin, hashChave, lerJson, normalizarEmail, obterIp } from './contexto';
 
@@ -35,7 +35,27 @@ export function rotasAuth(app: Hono<Ambiente>, deps: Dependencias): void {
     const codigo = typeof corpo.codigo === 'string' ? corpo.codigo.trim() : '';
     if (!/^\d{6}$/.test(codigo)) throw new ErroApi('codigo_invalido', MENSAGENS.codigoInvalido);
 
-    const { usuario, sessao } = await deps.auth.entrar(email, codigo);
+    // Depois de 5 códigos errados para o mesmo e-mail, nem o código certo vale até o bloqueio passar.
+    const chave = hashChave(deps, 'entrar-email', email);
+    const espera = await deps.banco.esperaDoBloqueio(chave, deps.agora());
+    if (espera > 0) throw new ErroApi('muitas_tentativas', MENSAGENS.muitosCodigosErrados, { esperarSegundos: espera });
+
+    let entrada;
+    try {
+      entrada = await deps.auth.entrar(email, codigo);
+    } catch (erro) {
+      // Só o código errado conta; falha do Auth, da rede ou do próprio limite do Auth não.
+      if (erro instanceof ErroApi && erro.codigo === 'codigo_invalido') {
+        const bloqueio = await deps.banco.registrarFalha(chave, deps.agora(), LIMITE_FALHAS_ENTRAR);
+        if (bloqueio > 0) {
+          deps.log('aviso', 'login_bloqueado');
+          throw new ErroApi('muitas_tentativas', MENSAGENS.muitosCodigosErrados, { esperarSegundos: bloqueio });
+        }
+      }
+      throw erro;
+    }
+    await deps.banco.limparFalhas(chave);
+    const { usuario, sessao } = entrada;
     const registro = await deps.banco.garantirConta(usuario.id, usuario.email);
     const resposta: RespostaEntrar = { sessao, conta: await montarConta(deps, registro) };
     deps.log('info', 'login', { conta: usuario.id });
@@ -45,8 +65,28 @@ export function rotasAuth(app: Hono<Ambiente>, deps: Dependencias): void {
   app.post(ROTAS.renovar.caminho, async (c) => {
     const token = (await lerJson(c)).tokenRenovacao;
     if (typeof token !== 'string' || !token) throw new ErroApi('entrada_invalida', MENSAGENS.pedidoInvalido);
-    const { sessao } = await deps.auth.renovar(token);
-    const resposta: RespostaRenovar = { sessao };
+
+    // Limite por IP para quem fica tentando tokens inválidos; sem IP conhecido não há como limitar.
+    const ip = obterIp(c, deps);
+    const chave = ip ? hashChave(deps, 'renovar-ip', ip) : null;
+    if (chave) {
+      const espera = await deps.banco.esperaDoBloqueio(chave, deps.agora());
+      if (espera > 0) throw new ErroApi('muitas_tentativas', MENSAGENS.muitasRenovacoesInvalidas, { esperarSegundos: espera });
+    }
+    let renovada;
+    try {
+      renovada = await deps.auth.renovar(token);
+    } catch (erro) {
+      if (chave && erro instanceof ErroApi && erro.codigo === 'nao_autenticado') {
+        const bloqueio = await deps.banco.registrarFalha(chave, deps.agora(), LIMITE_FALHAS_RENOVAR);
+        if (bloqueio > 0) {
+          deps.log('aviso', 'renovacao_bloqueada');
+          throw new ErroApi('muitas_tentativas', MENSAGENS.muitasRenovacoesInvalidas, { esperarSegundos: bloqueio });
+        }
+      }
+      throw erro;
+    }
+    const resposta: RespostaRenovar = { sessao: renovada.sessao };
     return c.json(resposta);
   });
 

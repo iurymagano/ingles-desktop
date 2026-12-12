@@ -7,7 +7,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
  * os papéis anon/authenticated/service_role e os privilégios padrão do schema public; aqui eles
  * são recriados à mão, o mínimo para a migration rodar do mesmo jeito.
  */
-const MIGRATION = readFileSync(new URL('../supabase/migrations/0001_inicial.sql', import.meta.url), 'utf8');
+const MIGRATIONS = ['0001_inicial.sql', '0002_falhas_login.sql'].map((nome) =>
+  readFileSync(new URL(`../supabase/migrations/${nome}`, import.meta.url), 'utf8'),
+);
 
 const PREPARO = `
   create role anon nologin;
@@ -50,7 +52,7 @@ async function codigo(chaves: string[], agora: string, porMinuto = 1, porHora = 
 beforeAll(async () => {
   db = new PGlite();
   await db.exec(PREPARO);
-  await db.exec(MIGRATION);
+  for (const migration of MIGRATIONS) await db.exec(migration);
 });
 
 afterAll(async () => {
@@ -59,7 +61,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await db.exec('reset role');
-  await db.exec('truncate auth.users, public.contas, public.assinaturas, public.uso_diario, public.tentativas_codigo, public.eventos_pagamento restart identity cascade');
+  await db.exec('truncate auth.users, public.contas, public.assinaturas, public.uso_diario, public.tentativas_codigo, public.falhas_login, public.eventos_pagamento restart identity cascade');
   await criarConta(CONTA_A, 'a@exemplo.com');
   await criarConta(CONTA_B, 'b@exemplo.com');
 });
@@ -171,6 +173,75 @@ describe('registrar_codigo', () => {
   });
 });
 
+describe('falhas de login (registrar_falha_login, espera_login, limpar_falhas_login)', () => {
+  const T0 = '2026-12-12T15:00:00Z';
+  const aMais = (s: number) => new Date(Date.parse(T0) + s * 1000).toISOString();
+  const chave = 'a'.repeat(64);
+  const falha = async (k: string, agora: string, max = 5, janela = 900, bloqueio = 900) =>
+    (await db.query<{ n: number }>('select public.registrar_falha_login($1, $2::timestamptz, $3, $4, $5) as n', [k, agora, max, janela, bloqueio])).rows[0]!.n;
+  const espera = async (k: string, agora: string) =>
+    (await db.query<{ n: number }>('select public.espera_login($1, $2::timestamptz) as n', [k, agora])).rows[0]!.n;
+
+  it('a quinta falha dentro de 15 min bloqueia por 15 min; antes disso a chave segue livre', async () => {
+    for (let i = 0; i < 4; i++) {
+      expect(await falha(chave, aMais(i * 60))).toBe(0);
+      expect(await espera(chave, aMais(i * 60))).toBe(0);
+    }
+    expect(await falha(chave, aMais(240))).toBe(900);
+    expect(await espera(chave, aMais(240))).toBe(900);
+    expect(await espera(chave, aMais(240 + 600))).toBe(300);
+    expect(await espera(chave, aMais(240 + 900))).toBe(0);
+  });
+
+  it('chave bloqueada não conta mais falhas e devolve o que falta', async () => {
+    for (let i = 0; i < 5; i++) await falha(chave, aMais(i));
+    expect(await falha(chave, aMais(100))).toBe(900 - 96);
+    expect(await falha(chave, aMais(500))).toBe(900 - 496);
+    // O bloqueio não foi esticado pelas tentativas durante ele.
+    expect(await espera(chave, aMais(4 + 900))).toBe(0);
+  });
+
+  it('passado o bloqueio, a contagem recomeça do zero', async () => {
+    for (let i = 0; i < 5; i++) await falha(chave, aMais(i));
+    const depois = 4 + 900;
+    for (let i = 0; i < 4; i++) expect(await falha(chave, aMais(depois + i))).toBe(0);
+    expect(await falha(chave, aMais(depois + 4))).toBe(900);
+  });
+
+  it('falhas espalhadas além da janela de 15 min não somam', async () => {
+    for (let i = 0; i < 4; i++) expect(await falha(chave, aMais(i))).toBe(0);
+    // A janela abriu em 0 s; aos 901 s ela vence e esta falha abre outra.
+    for (let i = 0; i < 4; i++) expect(await falha(chave, aMais(901 + i))).toBe(0);
+    expect(await espera(chave, aMais(905))).toBe(0);
+  });
+
+  it('cada chave tem a sua conta', async () => {
+    for (let i = 0; i < 5; i++) await falha(chave, aMais(i));
+    expect(await espera('b'.repeat(64), aMais(5))).toBe(0);
+    expect(await falha('b'.repeat(64), aMais(5))).toBe(0);
+  });
+
+  it('acertar o código esquece as falhas', async () => {
+    for (let i = 0; i < 4; i++) await falha(chave, aMais(i));
+    await db.query('select public.limpar_falhas_login($1)', [chave]);
+    expect((await db.query('select * from public.falhas_login')).rows).toHaveLength(0);
+    for (let i = 0; i < 4; i++) expect(await falha(chave, aMais(10 + i))).toBe(0);
+  });
+
+  it('apaga o que passou de 1 hora sem bloqueio e guarda só a chave, nunca e-mail ou IP', async () => {
+    await falha('c'.repeat(64), T0);
+    await falha('d'.repeat(64), aMais(3700));
+    const { rows } = await db.query<{ chave: string }>('select chave from public.falhas_login');
+    expect(rows).toEqual([{ chave: 'd'.repeat(64) }]);
+  });
+
+  it('falhas em paralelo na mesma chave nunca passam do máximo sem bloquear', async () => {
+    const resultados = await Promise.all(Array.from({ length: 8 }, (_, i) => falha(chave, aMais(i))));
+    expect(resultados.filter((n) => n === 0)).toHaveLength(4);
+    expect(await espera(chave, aMais(8))).toBeGreaterThan(0);
+  });
+});
+
 describe('registrar_evento', () => {
   it('true na primeira vez, false nas seguintes; esquecer permite reenviar', async () => {
     const r = async (id: string) => (await db.query<{ registrar_evento: boolean }>('select public.registrar_evento($1)', [id])).rows[0]!.registrar_evento;
@@ -194,7 +265,7 @@ describe('segurança e apagar conta', () => {
     const { rows } = await db.query<{ relname: string; relrowsecurity: boolean }>(
       "select relname, relrowsecurity from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' order by relname",
     );
-    expect(rows.map((l) => l.relname)).toEqual(['assinaturas', 'contas', 'eventos_pagamento', 'tentativas_codigo', 'uso_diario']);
+    expect(rows.map((l) => l.relname)).toEqual(['assinaturas', 'contas', 'eventos_pagamento', 'falhas_login', 'tentativas_codigo', 'uso_diario']);
     expect(rows.every((l) => l.relrowsecurity)).toBe(true);
 
     for (const papel of ['anon', 'authenticated']) {
@@ -203,6 +274,10 @@ describe('segurança e apagar conta', () => {
       await expect(db.query('select * from public.assinaturas')).rejects.toThrow(/permission denied/);
       await expect(db.query('select * from public.registrar_pedido($1::uuid, current_date, 10, null)', [CONTA_A])).rejects.toThrow(/permission denied/);
       await expect(db.query("select public.registrar_evento('evt_x')")).rejects.toThrow(/permission denied/);
+      await expect(db.query('select * from public.falhas_login')).rejects.toThrow(/permission denied/);
+      await expect(db.query("select public.registrar_falha_login('k', now(), 5, 900, 900)")).rejects.toThrow(/permission denied/);
+      await expect(db.query("select public.espera_login('k', now())")).rejects.toThrow(/permission denied/);
+      await expect(db.query("select public.limpar_falhas_login('k')")).rejects.toThrow(/permission denied/);
       await db.exec('reset role');
     }
   });
@@ -210,6 +285,7 @@ describe('segurança e apagar conta', () => {
   it('o service_role chama as funções', async () => {
     await db.exec('set role service_role');
     expect((await pedido(CONTA_A, '2026-12-12', 10, null)).permitido).toBe(true);
+    expect((await db.query('select public.registrar_falha_login($1, now(), 5, 900, 900) as n', ['k'])).rows[0]).toEqual({ n: 0 });
     await db.exec('reset role');
   });
 

@@ -117,6 +117,9 @@ describe('BancoSupabase', () => {
       () => banco.buscarConta('c1'),
       () => banco.registrarPedido('c1', '2026-12-12', { limiteDia: 10, limiteMes: null }),
       () => banco.registrarEvento('evt_1'),
+      () => banco.esperaDoBloqueio('h1', new Date('2026-12-12T15:00:00Z')),
+      () => banco.registrarFalha('h1', new Date('2026-12-12T15:00:00Z'), { maximo: 5, janelaSegundos: 900, bloqueioSegundos: 900 }),
+      () => banco.limparFalhas('h1'),
       () => banco.salvarAssinatura({ id: 's', contaId: 'c', plano: 'pro', ciclo: 'mensal', status: 'ativa', ateEm: null, atrasadaDesde: null, atualizadaEm: '2026-12-12T00:00:00.000Z' }),
     ];
     for (const chamar of chamadas) {
@@ -145,6 +148,9 @@ describe('BancoSupabase', () => {
       registrar_pedido: [{ permitido: false, bloqueio: 'dia', hoje: 10, mes: 12 }],
       registrar_codigo: [{ permitido: false, motivo: 'minuto', espera: 42 }],
       registrar_evento: true,
+      espera_login: 30,
+      registrar_falha_login: 900,
+      limpar_falhas_login: null,
       ler_uso: [{ hoje: 1, mes: 2 }],
     };
     const cliente = {
@@ -159,11 +165,17 @@ describe('BancoSupabase', () => {
       esperarSegundos: 42,
     });
     expect(await banco.registrarEvento('evt_1')).toBe(true);
+    expect(await banco.esperaDoBloqueio('h1', new Date('2026-12-12T15:00:00Z'))).toBe(30);
+    expect(await banco.registrarFalha('h1', new Date('2026-12-12T15:00:00Z'), { maximo: 5, janelaSegundos: 900, bloqueioSegundos: 900 })).toBe(900);
+    await banco.limparFalhas('h1');
     expect(await banco.lerUso('c1', '2026-12-12')).toEqual({ hoje: 1, mes: 2 });
     expect(chamadas).toEqual([
       ['registrar_pedido', { p_conta: 'c1', p_dia: '2026-12-12', p_limite_dia: 10, p_limite_mes: null }],
       ['registrar_codigo', { p_chaves: ['k1', 'k2'], p_agora: '2026-12-12T15:00:00.000Z', p_por_minuto: 1, p_por_hora: 5 }],
       ['registrar_evento', { p_id: 'evt_1' }],
+      ['espera_login', { p_chave: 'h1', p_agora: '2026-12-12T15:00:00.000Z' }],
+      ['registrar_falha_login', { p_chave: 'h1', p_agora: '2026-12-12T15:00:00.000Z', p_max: 5, p_janela_s: 900, p_bloqueio_s: 900 }],
+      ['limpar_falhas_login', { p_chave: 'h1' }],
       ['ler_uso', { p_conta: 'c1', p_dia: '2026-12-12' }],
     ]);
   });
