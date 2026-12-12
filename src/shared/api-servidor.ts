@@ -116,6 +116,10 @@ export interface RespostaCheckout {
 export interface RespostaCancelar {
   assinatura: Assinatura;
 }
+/** Portal do cliente da Stripe: trocar cartão, ver faturas, mudar de plano. O app abre no navegador. */
+export interface RespostaPortal {
+  url: string;
+}
 
 // ---------- Erros ----------
 
@@ -150,5 +154,6 @@ export const ROTAS = {
   corrigir: { metodo: 'POST', caminho: '/v1/tutor/corrigir', autenticada: true },
   checkout: { metodo: 'POST', caminho: '/v1/assinatura/checkout', autenticada: true },
   cancelar: { metodo: 'POST', caminho: '/v1/assinatura/cancelar', autenticada: true },
+  portal: { metodo: 'POST', caminho: '/v1/assinatura/portal', autenticada: true },
   webhookPagamento: { metodo: 'POST', caminho: '/v1/webhooks/pagamento', autenticada: false },
 } as const;

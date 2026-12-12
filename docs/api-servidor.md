@@ -55,16 +55,16 @@ O servidor usa os mesmos prompts e validações do app: `montarParametros*`, `va
 
 ## Assinatura
 
-- `POST /v1/assinatura/checkout {plano, ciclo}` responde `{url}`, a página de pagamento, que o app abre no navegador.
-  - **Mercado Pago:** assinatura (preapproval) com `external_reference` igual ao id da conta.
-- `POST /v1/assinatura/cancelar` cancela a assinatura no meio de pagamento e responde `{assinatura}` com status `cancelada`.
-  - O acesso continua até `ateEm`.
-  - Sem assinatura ativa: 404 `sem_assinatura`.
-- `POST /v1/webhooks/pagamento` é o aviso do meio de pagamento.
-  1. Confere a assinatura do aviso (no Mercado Pago, o cabeçalho `x-signature` com o segredo do webhook) e descarta o que não confere.
-  2. Busca o estado real no meio de pagamento, sem confiar no corpo do aviso.
-  3. Atualiza o plano. Avisos repetidos não mudam nada.
-- O meio de pagamento fica atrás de uma interface (`servidor/src/cobranca/`): Mercado Pago agora, Stripe possível depois.
+- **Meio de pagamento: Stripe** (decisão do Iury, 12/12; o mesmo usado no Bora Orçar, `~/Projects/bora-orcar/src/lib/stripe.ts` e `src/app/api/stripe/`).
+- `POST /v1/assinatura/checkout {plano, ciclo}` → `{url}`: Stripe Checkout Session em modo `subscription`, em BRL, com `client_reference_id` e `metadata.conta` = id da conta. O cliente Stripe fica ligado à conta (`stripe_customer_id`). O app abre a URL no navegador.
+- `POST /v1/assinatura/portal` → `{url}`: portal do cliente da Stripe (trocar cartão, faturas, mudar de plano).
+- `POST /v1/assinatura/cancelar` → `{assinatura}`: `cancel_at_period_end = true`. O acesso segue até `ateEm`; sem assinatura ativa: 404 `sem_assinatura`.
+- `POST /v1/webhooks/pagamento`: confere `Stripe-Signature` com `STRIPE_WEBHOOK_SECRET` (`stripe.webhooks.constructEvent`, corpo cru) e descarta o que não confere.
+  - Trata `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted` e `invoice.payment_failed`.
+  - Busca a assinatura na Stripe antes de mudar o plano. Idempotente pelo id do evento.
+  - Status Stripe → contrato: `active`/`trialing` → ativa; `past_due`/`unpaid` → atrasada; `incomplete` → pendente; `canceled`/`incomplete_expired` → cancelada.
+- O preço vem de `PRECOS` (mesmo padrão do Bora Orçar: valor no código, ligado ao produto do catálogo pelas variáveis `STRIPE_PRODUTO_PRO` e `STRIPE_PRODUTO_FLUENTE`).
+- O meio de pagamento fica atrás de uma interface (`servidor/src/cobranca/`).
 
 ## Modo local
 
@@ -83,7 +83,7 @@ Os nomes ficam em `servidor/.env.example`, sem valores:
 
 - `ANTHROPIC_API_KEY`, `IA_MODELO_ECONOMICO`, `IA_MODELO_AVANCADO`
 - `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY`
-- `MERCADOPAGO_ACCESS_TOKEN`, `MERCADOPAGO_WEBHOOK_SECRET`
+- `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRODUTO_PRO`, `STRIPE_PRODUTO_FLUENTE`
 - `URL_PUBLICA` (base do servidor, usada nas URLs de retorno)
 
 No app, a variável `INGLES_SERVIDOR_URL` troca o endereço do servidor; por padrão ele usa o de produção, definido no build.
