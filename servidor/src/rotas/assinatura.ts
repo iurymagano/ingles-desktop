@@ -11,7 +11,7 @@ import { ErroAvisoInvalido } from '../cobranca/interface';
 import type { Dependencias } from '../deps';
 import { ErroApi, MENSAGENS } from '../erros';
 import { assinaturaPublica, situacaoDaConta, temAcesso } from '../planos';
-import { sincronizarAssinatura } from '../servicos/assinaturas';
+import { type ResultadoSincronia, sincronizarAssinatura } from '../servicos/assinaturas';
 import { type Ambiente, exigirLogin, lerJson } from './contexto';
 
 function lerPedidoCheckout(corpo: Record<string, unknown>): PedidoCheckout {
@@ -109,13 +109,21 @@ export function rotasAssinatura(app: Hono<Ambiente>, deps: Dependencias): void {
     // Idempotência: o mesmo evento pode chegar mais de uma vez. Se o processamento falhar,
     // esquece o id e responde erro, para a Stripe reenviar.
     if (!(await deps.banco.registrarEvento(evento.id))) return c.json({ recebido: true, duplicado: true });
+    let resultado: ResultadoSincronia = 'gravada';
     try {
       // Não confia no que o aviso diz: busca o estado real da assinatura antes de mexer no plano.
       const dados = await deps.cobranca.buscarAssinatura(evento.assinaturaId);
-      if (dados) await sincronizarAssinatura(deps, dados, evento);
+      if (dados) resultado = await sincronizarAssinatura(deps, dados, evento);
     } catch (erro) {
       await deps.banco.esquecerEvento(evento.id).catch(() => undefined);
       throw erro;
+    }
+    if (resultado !== 'gravada') {
+      // Sem conta: o aviso não fica marcado como processado, para valer se for reenviado depois (a pedido, ou porque a
+      // conta voltou). Corrida (aviso recente, conta ainda não existe): 503, e a Stripe reenvia sozinha.
+      await deps.banco.esquecerEvento(evento.id).catch(() => undefined);
+      if (resultado === 'repetir') throw new ErroApi('indisponivel', MENSAGENS.indisponivel);
+      return c.json({ recebido: true, ignorado: true });
     }
     return c.json({ recebido: true });
   });

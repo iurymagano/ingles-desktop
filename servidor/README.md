@@ -80,6 +80,7 @@ Para apagar à mão (por exemplo, a pedido por e-mail): cancele a assinatura na 
 - **Cancelar** (`POST /v1/assinatura/cancelar`, ou pelo portal) marca o cancelamento para o fim do período: a assinatura vira `cancelada` com `ateEm` no futuro e o acesso segue até lá.
 - **Corpo do pedido:** as rotas `/v1` aceitam até 64 KB (acima, 400). O webhook da Stripe tem teto próprio de 256 KB, checado antes de ler o corpo e de conferir a assinatura (acima, 413).
 - **Webhook idempotente:** o servidor guarda o id de cada evento e, a cada aviso, busca a assinatura na Stripe para ler o estado real (a ordem em que os avisos chegam não importa). Se o processamento falha, responde 503 e a Stripe tenta de novo. Aviso de assinatura que não é do Inglês Desktop é ignorado com 200.
+- **Aviso de assinatura cuja conta não existe** (`src/servicos/assinaturas.ts`): o aviso nunca fica marcado como processado (o id é esquecido), para valer se for reenviado depois. A resposta depende do caso: (1) aviso que não traz o id da nossa conta, ou assinatura que já terminou (é o que sobra depois de excluir a conta, que cancela tudo na Stripe): ignorado, 200, com `webhook_sem_conta` no log; (2) aviso de assinatura viva com menos de 15 minutos (a conta pode ainda estar sendo criada): 503, e a Stripe repete sozinha; (3) o mesmo aviso depois dos 15 minutos, com a conta ainda ausente: ignorado, 200.
 - **CORS fechado:** o app é desktop e não precisa de CORS; nenhuma origem de navegador é liberada.
 - **Erros** seguem o formato `ErroServidor` do contrato, com mensagem em pt-BR pronta para a tela.
 
