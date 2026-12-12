@@ -170,6 +170,11 @@ test('ver o plano, estourar o limite, assinar pela folha e acompanhar o pagament
   await expect.poll(urlsAbertas).toEqual([`${servidor.url}/pagar?plano=fluente&ciclo=anual`]);
   expect(servidor.chamadas.find((c) => c.caminho === '/v1/assinatura/checkout')?.corpo).toEqual({ plano: 'fluente', ciclo: 'anual' });
   await expect(s.chat.getByRole('heading', { name: 'Confirmando pagamento…' })).toBeVisible();
+  // Sobre o "Confirmando pagamento…" não aparece o "2 de 2 pedidos hoje"; ao voltar ao chat, ele volta.
+  await expect(contador).toBeHidden();
+  await s.chat.getByRole('button', { name: 'Voltar ao chat' }).click();
+  await expect(contador).toHaveText('2 de 2 pedidos hoje');
+  await expect(s.chat.getByRole('heading', { name: 'Confirmando pagamento…' })).toBeHidden();
 
   // A Stripe confirma (webhook): o app descobre sozinho e mostra o sucesso.
   servidor.confirmarPagamento('fluente', 'anual');

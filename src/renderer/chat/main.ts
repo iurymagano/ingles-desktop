@@ -74,18 +74,27 @@ async function iniciar(): Promise<void> {
 
   let atual: Aba = 'chat';
   let painel: { tipo: 'entrar' | 'pagamento'; destruir: () => void } | null = null;
+  let textoDoContador: string | null = null;
+  // O contador do Grátis não aparece sobre o "Confirmando pagamento…": ali a pessoa já está assinando.
+  function pintarContador(): void {
+    const mostrar = textoDoContador !== null && painel?.tipo !== 'pagamento';
+    contador.textContent = mostrar ? textoDoContador : '';
+    contador.hidden = !mostrar;
+  }
   function fecharPainel(): void {
     if (!painel) return;
     painel.destruir();
     painel = null;
     hostPainel.replaceChildren();
     hostPainel.hidden = true;
+    pintarContador();
   }
   function mostrarPainel(tipo: 'entrar' | 'pagamento', p: { el: HTMLElement; focar: () => void; destruir: () => void }): void {
     fecharFolhaDePlanos();
     if (atual !== 'chat') irPara('chat');
     fecharPainel();
     painel = { tipo, destruir: p.destruir };
+    pintarContador();
     hostPainel.replaceChildren(p.el);
     hostPainel.hidden = false;
     abaChat.el.hidden = true;
@@ -197,9 +206,8 @@ async function iniciar(): Promise<void> {
   // ---- conta: acesso do chat, contador de pedidos, sessão que acabou e telas pedidas por outras janelas ----
   conta.aoMudar((e) => {
     abaChat.definirAcesso(e.modo === 'sem-conta');
-    const texto = e.modo === 'conta' && e.conta ? textoContador(e.conta.plano, e.conta.uso) : null;
-    contador.textContent = texto ?? '';
-    contador.hidden = !texto;
+    textoDoContador = e.modo === 'conta' && e.conta ? textoContador(e.conta.plano, e.conta.uso) : null;
+    pintarContador();
     if (!e.logada) {
       fecharFolhaDePlanos();
       pagamento.parar();
