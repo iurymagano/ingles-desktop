@@ -276,7 +276,7 @@ export function criarAreaConta(): AreaConta {
   }
 
   function linhaDaAssinatura(e: EstadoConta & { conta: NonNullable<EstadoConta['conta']> }): HTMLElement {
-    const t = textoDaAssinatura(e.conta.assinatura);
+    const t = textoDaAssinatura(e.conta.assinatura, new Date());
     const conteudo = t.selo
       ? h('div', { class: 'ass' }, h('span', { class: `selo${t.selo.tom === 'ok' ? ' ok' : t.selo.tom === 'err' ? ' err' : ''}` }, t.selo.texto), h('span', null, t.texto))
       : h('span', null, t.texto);

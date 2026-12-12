@@ -113,8 +113,17 @@ export interface TextoAssinatura {
   texto: string;
 }
 
-/** Selo e frase da linha "Assinatura" de Preferências, por situação. */
-export function textoDaAssinatura(a: Assinatura | null): TextoAssinatura {
+/** true se o fim da carência (`ateEm`, um instante) já passou. Data ilegível: não passou. */
+function carenciaVencida(ateEm: string | null, hoje: Date): boolean {
+  const fim = ateEm ? Date.parse(ateEm) : NaN;
+  return Number.isFinite(fim) && fim <= hoje.getTime();
+}
+
+/**
+ * Selo e frase da linha "Assinatura" de Preferências, por situação. `hoje` decide se a carência de uma conta atrasada
+ * já acabou: o servidor devolve a conta ao Grátis nesse dia, então o texto deixa de dizer que o plano segue.
+ */
+export function textoDaAssinatura(a: Assinatura | null, hoje: Date): TextoAssinatura {
   if (!a) return { selo: null, texto: 'Sem assinatura.' };
   const plano = nomeDoPlano(a.plano);
   const data = dataNumerica(a.ateEm);
@@ -128,9 +137,11 @@ export function textoDaAssinatura(a: Assinatura | null): TextoAssinatura {
       return {
         selo: { texto: 'Atrasada', tom: 'err' },
         // `ateEm` de uma conta atrasada é o fim da carência, não o dia da falha: o texto fala do prazo, não da cobrança.
-        texto: carencia
-          ? `Pagamento não aprovado. Seu plano segue até ${carencia}; atualize o cartão.`
-          : `Pagamento não aprovado. Atualize o cartão para manter o ${plano}.`,
+        texto: !carencia
+          ? `Pagamento não aprovado. Atualize o cartão para manter o ${plano}.`
+          : carenciaVencida(a.ateEm, hoje)
+            ? `Pagamento não aprovado. O prazo acabou em ${carencia} e você voltou para o Grátis; atualize o cartão para voltar ao ${plano}.`
+            : `Pagamento não aprovado. Seu plano segue até ${carencia}; atualize o cartão.`,
       };
     case 'cancelada':
       return {

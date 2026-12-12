@@ -39,8 +39,8 @@ export interface ServidorFalso {
   vencerTokenDeAcesso(): void;
   /** O servidor esquece as sessões: nem o token de acesso nem o de renovação valem mais. */
   encerrarSessoes(): void;
-  /** Muda o estado da assinatura (ex.: atrasada). */
-  definirStatus(status: Assinatura['status']): void;
+  /** Muda o estado da assinatura (ex.: atrasada). `ateEm` (instante ISO) troca também o fim do período ou da carência. */
+  definirStatus(status: Assinatura['status'], ateEm?: string): void;
   /** Próxima exclusão de conta responde este erro (503, por exemplo); null volta ao normal. */
   falharExclusao(status: number | null): void;
   /** true depois de DELETE /v1/conta: a conta, a assinatura e as sessões deixaram de existir. */
@@ -193,8 +193,8 @@ export async function iniciarServidorFalso(op: OpcoesServidorFalso = {}): Promis
       acessoValido = '';
       renovacaoValida = '';
     },
-    definirStatus(status) {
-      if (assinatura) assinatura = { ...assinatura, status };
+    definirStatus(status, ateEm) {
+      if (assinatura) assinatura = { ...assinatura, status, ...(ateEm ? { ateEm } : {}) };
     },
     falharExclusao(status) {
       falhaAoExcluir = status;

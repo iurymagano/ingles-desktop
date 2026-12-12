@@ -37,6 +37,8 @@ import { LIMITE_DIA_GRATIS, PLANOS_PAGOS, economiaDoAnual, mensalidadeDoAnual, n
 function uso(parcial: Partial<Uso> = {}): Uso {
   return { hoje: 0, limiteDia: 10, mes: 0, limiteMes: null, renovaEm: '2026-12-13T03:00:00.000Z', ...parcial };
 }
+/** "Hoje" fixo dos testes de texto: 12/12/2026, meio-dia em Brasília. */
+const HOJE = new Date('2026-12-12T15:00:00.000Z');
 function assinatura(parcial: Partial<Assinatura> = {}): Assinatura {
   return { plano: 'pro', ciclo: 'mensal', status: 'ativa', ateEm: '2027-01-05T15:00:00.000Z', ...parcial };
 }
@@ -141,30 +143,52 @@ describe('contador do chat (só Grátis, só quando restam 3 ou menos)', () => {
 
 describe('assinatura em Preferências', () => {
   it('sem assinatura', () => {
-    expect(textoDaAssinatura(null)).toEqual({ selo: null, texto: 'Sem assinatura.' });
+    expect(textoDaAssinatura(null, HOJE)).toEqual({ selo: null, texto: 'Sem assinatura.' });
   });
   it('ativa mostra a próxima cobrança', () => {
-    expect(textoDaAssinatura(assinatura())).toEqual({ selo: { texto: 'Ativa', tom: 'ok' }, texto: 'Próxima cobrança em 05/01/2027.' });
+    expect(textoDaAssinatura(assinatura(), HOJE)).toEqual({ selo: { texto: 'Ativa', tom: 'ok' }, texto: 'Próxima cobrança em 05/01/2027.' });
   });
   it('pendente fala do plano e do ciclo', () => {
-    const t = textoDaAssinatura(assinatura({ status: 'pendente', ciclo: 'anual' }));
+    const t = textoDaAssinatura(assinatura({ status: 'pendente', ciclo: 'anual' }), HOJE);
     expect(t.selo).toEqual({ texto: 'Pendente', tom: 'neutro' });
     expect(t.texto).toBe('Pro anual. Aguardando a confirmação da Stripe.');
   });
   it('atrasada diz até quando o plano segue (fim da carência) e manda atualizar o cartão, sem tratar a data como a da falha', () => {
-    const t = textoDaAssinatura(assinatura({ status: 'atrasada', plano: 'fluente', ateEm: '2026-12-05T15:00:00.000Z' }));
+    const t = textoDaAssinatura(assinatura({ status: 'atrasada', plano: 'fluente', ateEm: '2026-12-15T15:00:00.000Z' }), HOJE);
     expect(t.selo).toEqual({ texto: 'Atrasada', tom: 'err' });
-    expect(t.texto).toBe('Pagamento não aprovado. Seu plano segue até 05/12; atualize o cartão.');
+    expect(t.texto).toBe('Pagamento não aprovado. Seu plano segue até 15/12; atualize o cartão.');
     expect(t.texto).not.toMatch(/cobrar em|2026/);
   });
+  it('atrasada com a carência vencida diz que voltou para o Grátis, sem prometer o plano até uma data que já passou', () => {
+    const t = textoDaAssinatura(assinatura({ status: 'atrasada', plano: 'fluente', ateEm: '2026-12-05T15:00:00.000Z' }), HOJE);
+    expect(t.selo).toEqual({ texto: 'Atrasada', tom: 'err' });
+    expect(t.texto).toBe('Pagamento não aprovado. O prazo acabou em 05/12 e você voltou para o Grátis; atualize o cartão para voltar ao Fluente.');
+    expect(t.texto).not.toContain('segue até');
+  });
+  it('atrasada: o fim da carência vale como instante (no mesmo dia, antes da hora ainda segue; na hora ou depois, venceu)', () => {
+    const fim = '2026-12-12T18:00:00.000Z';
+    const antes = textoDaAssinatura(assinatura({ status: 'atrasada', ateEm: fim }), new Date('2026-12-12T17:59:59.000Z'));
+    expect(antes.texto).toBe('Pagamento não aprovado. Seu plano segue até 12/12; atualize o cartão.');
+    const depois = textoDaAssinatura(assinatura({ status: 'atrasada', ateEm: fim }), new Date('2026-12-12T18:00:00.000Z'));
+    expect(depois.texto).toContain('você voltou para o Grátis');
+  });
+  it('atrasada com data ilegível não quebra nem diz que venceu', () => {
+    const t = textoDaAssinatura(assinatura({ status: 'atrasada', ateEm: 'amanhã' }), HOJE);
+    expect(t.texto).toBe('Pagamento não aprovado. Atualize o cartão para manter o Pro.');
+  });
+  it('só a atrasada olha a data de hoje: ativa e cancelada seguem iguais mesmo com a data passada', () => {
+    const passada = '2026-01-05T15:00:00.000Z';
+    expect(textoDaAssinatura(assinatura({ status: 'ativa', ateEm: passada }), HOJE).texto).toBe('Próxima cobrança em 05/01/2026.');
+    expect(textoDaAssinatura(assinatura({ status: 'pendente', ateEm: passada }), HOJE).texto).toBe('Pro mensal. Aguardando a confirmação da Stripe.');
+  });
   it('cancelada diz até quando continua', () => {
-    const t = textoDaAssinatura(assinatura({ status: 'cancelada' }));
+    const t = textoDaAssinatura(assinatura({ status: 'cancelada' }), HOJE);
     expect(t.selo).toEqual({ texto: 'Cancelada', tom: 'neutro' });
     expect(t.texto).toBe('Você continua no Pro até 05/01/2027. Depois disso, volta para o Grátis.');
   });
   it('sem data a frase não quebra', () => {
-    expect(textoDaAssinatura(assinatura({ status: 'cancelada', ateEm: null })).texto).toContain('até o fim do período pago');
-    expect(textoDaAssinatura(assinatura({ status: 'atrasada', ateEm: null })).texto).toBe('Pagamento não aprovado. Atualize o cartão para manter o Pro.');
+    expect(textoDaAssinatura(assinatura({ status: 'cancelada', ateEm: null }), HOJE).texto).toContain('até o fim do período pago');
+    expect(textoDaAssinatura(assinatura({ status: 'atrasada', ateEm: null }), HOJE).texto).toBe('Pagamento não aprovado. Atualize o cartão para manter o Pro.');
   });
   it('botões por situação', () => {
     expect(acoesDaAssinatura(null)).toEqual([{ acao: 'assinar', principal: true }]);

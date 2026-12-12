@@ -282,13 +282,29 @@ test('Preferências: pagamento atrasado avisa e põe "Gerenciar assinatura" em d
   await abrir();
   await entrarPelaTela();
   servidor.confirmarPagamento('pro', 'mensal');
-  servidor.definirStatus('atrasada');
+  // Carência numa data longe no futuro: o teste não depende do dia em que roda.
+  servidor.definirStatus('atrasada', '2099-01-12T12:00:00.000Z');
   const prefs = await abrirPreferencias();
   const bloco = prefs.locator('section.conta');
   await expect(bloco.getByText('Atrasada', { exact: true })).toBeVisible();
   await expect(bloco.getByText(/Pagamento não aprovado\. Seu plano segue até 12\/01; atualize o cartão\./)).toBeVisible();
   await expect(bloco.getByRole('button', { name: 'Gerenciar assinatura' })).toHaveClass(/primario/);
   await expect(bloco.getByRole('button', { name: 'Cancelar assinatura' })).toBeVisible();
+});
+
+test('Preferências: pagamento atrasado com a carência vencida diz que voltou para o Grátis, sem prometer o plano', async () => {
+  await abrir();
+  await entrarPelaTela();
+  servidor.confirmarPagamento('pro', 'mensal');
+  servidor.definirStatus('atrasada', '2020-01-12T12:00:00.000Z');
+  const prefs = await abrirPreferencias();
+  const bloco = prefs.locator('section.conta');
+  await expect(bloco.getByText('Atrasada', { exact: true })).toBeVisible();
+  await expect(
+    bloco.getByText('Pagamento não aprovado. O prazo acabou em 12/01 e você voltou para o Grátis; atualize o cartão para voltar ao Pro.'),
+  ).toBeVisible();
+  await expect(bloco.getByText(/segue até/)).toHaveCount(0);
+  await expect(bloco.getByRole('button', { name: 'Gerenciar assinatura' })).toHaveClass(/primario/);
 });
 
 test('Preferências: pagamento pendente oferece "Verificar pagamento"', async () => {
