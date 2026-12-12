@@ -1,5 +1,6 @@
 import type Stripe from 'stripe';
-import { PRECOS, type Ciclo, type PlanoPago, type StatusAssinatura } from '../app-compartilhado';
+import { type Ciclo, type PlanoPago, type StatusAssinatura } from '../app-compartilhado';
+import { COMO_CORRIGIR_CATALOGO, ErroCatalogo, chavePreco, divergenciasDoPreco, type PrecoStripe } from './catalogo';
 import {
   type Cobranca,
   type DadosAssinatura,
@@ -23,6 +24,9 @@ export interface ClienteStripe {
   billingPortal: {
     sessions: { create(params: Stripe.BillingPortal.SessionCreateParams): Promise<{ url: string }> };
   };
+  prices: {
+    list(params: Stripe.PriceListParams): Promise<{ data: PrecoStripe[] }>;
+  };
   subscriptions: {
     retrieve(id: string): Promise<Stripe.Subscription>;
     update(id: string, params: Stripe.SubscriptionUpdateParams): Promise<Stripe.Subscription>;
@@ -44,8 +48,6 @@ export interface OpcoesCobrancaStripe {
   produtos: ProdutosStripe;
   segredoWebhook: string;
 }
-
-const INTERVALO: Record<Ciclo, 'month' | 'year'> = { mensal: 'month', anual: 'year' };
 
 /**
  * Status da Stripe -> status do contrato. Uma assinatura ativa marcada para cancelar no fim do
@@ -177,24 +179,32 @@ export class CobrancaStripe implements Cobranca {
     return cliente.id;
   }
 
+  /**
+   * O preço do catálogo da Stripe para este plano e ciclo, achado pela `lookup_key` (`pro_mensal`...).
+   * Preço faltando, ou com valor, moeda, intervalo ou produto diferentes de PRECOS, é erro nosso de
+   * configuração: melhor não abrir o checkout do que cobrar um valor que não é o do contrato.
+   */
+  private async precoDoCatalogo(plano: PlanoPago, ciclo: Ciclo): Promise<PrecoStripe> {
+    const chave = chavePreco(plano, ciclo);
+    const achados = await this.stripe.prices.list({ lookup_keys: [chave], active: true });
+    const preco = achados.data.find((p) => p.lookup_key === chave);
+    if (!preco) throw new ErroCatalogo(`o preço ${chave} não está no catálogo da Stripe: ${COMO_CORRIGIR_CATALOGO}`);
+    const problemas = divergenciasDoPreco(preco, { plano, ciclo, produtoId: this.opcoes.produtos[plano] });
+    if (problemas.length > 0) {
+      throw new ErroCatalogo(`o preço ${chave} (${preco.id}) está diferente do contrato: ${problemas.join('; ')}. Corrija: ${COMO_CORRIGIR_CATALOGO}`);
+    }
+    return preco;
+  }
+
   async criarCheckout(p: PedidoCheckoutCobranca): Promise<{ url: string }> {
     const marcas = { conta: p.contaId, plano: p.plano, ciclo: p.ciclo };
+    const preco = await this.precoDoCatalogo(p.plano, p.ciclo);
     const sessao = await this.stripe.checkout.sessions.create({
       mode: 'subscription',
       customer: p.clienteId,
       client_reference_id: p.contaId,
       locale: 'pt-BR',
-      line_items: [
-        {
-          quantity: 1,
-          price_data: {
-            currency: 'brl',
-            unit_amount: PRECOS[p.plano][p.ciclo],
-            recurring: { interval: INTERVALO[p.ciclo] },
-            product: p.plano === 'pro' ? this.opcoes.produtos.pro : this.opcoes.produtos.fluente,
-          },
-        },
-      ],
+      line_items: [{ price: preco.id, quantity: 1 }],
       metadata: marcas,
       subscription_data: { metadata: marcas },
       success_url: p.urlSucesso,

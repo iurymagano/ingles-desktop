@@ -10,6 +10,7 @@
   },
   "scripts": {
     "local": "tsx --env-file-if-exists=.env src/local.ts",
+    "catalogo": "tsx --env-file-if-exists=.env scripts/stripe-catalogo.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "build:vercel": "tsx scripts/build-vercel.ts"

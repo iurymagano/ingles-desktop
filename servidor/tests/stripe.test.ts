@@ -1,6 +1,7 @@
 import Stripe from 'stripe';
 import { describe, expect, it } from 'vitest';
 import { PRECOS } from '../src/app-compartilhado';
+import { ErroCatalogo, type PrecoStripe } from '../src/cobranca/catalogo';
 import { ErroAvisoInvalido } from '../src/cobranca/interface';
 import { CobrancaStripe, assinaturaDoStripe, eventoDoStripe, mapearStatus, type ClienteStripe } from '../src/cobranca/stripe';
 
@@ -145,28 +146,89 @@ describe('assinatura do webhook (generateTestHeaderString)', () => {
 });
 
 describe('checkout na Stripe', () => {
-  it('cria a assinatura com o preço do contrato, o produto certo e as marcas da conta', async () => {
-    let params: Stripe.Checkout.SessionCreateParams | undefined;
+  /** Preço do catálogo como a Stripe devolve, igual ao contrato (PRECOS) salvo o que o teste mudar. */
+  function preco(plano: 'pro' | 'fluente', ciclo: 'mensal' | 'anual', extra: Partial<PrecoStripe> = {}): PrecoStripe {
+    return {
+      id: `price_${plano}_${ciclo}`,
+      active: true,
+      currency: 'brl',
+      unit_amount: PRECOS[plano][ciclo],
+      lookup_key: `${plano}_${ciclo}`,
+      product: PRODUTOS[plano],
+      recurring: { interval: ciclo === 'anual' ? 'year' : 'month', interval_count: 1 },
+      ...extra,
+    };
+  }
+
+  function clienteComCatalogo(catalogo: PrecoStripe[]) {
+    const chamadas: { precos: Stripe.PriceListParams[]; sessoes: Stripe.Checkout.SessionCreateParams[] } = { precos: [], sessoes: [] };
     const falso = {
-      checkout: { sessions: { create: async (p: Stripe.Checkout.SessionCreateParams) => ((params = p), { url: 'https://checkout.exemplo/abc' }) } },
+      prices: {
+        list: async (p: Stripe.PriceListParams) => (chamadas.precos.push(p), { data: catalogo.filter((x) => p.lookup_keys?.includes(x.lookup_key ?? '')) }),
+      },
+      checkout: {
+        sessions: {
+          create: async (p: Stripe.Checkout.SessionCreateParams) => (chamadas.sessoes.push(p), { url: 'https://checkout.exemplo/abc' }),
+        },
+      },
     } as unknown as ClienteStripe;
-    const cobranca = new CobrancaStripe(falso, { produtos: PRODUTOS, segredoWebhook: SEGREDO });
-    const r = await cobranca.criarCheckout({ clienteId: 'cus_1', contaId: 'conta_1', plano: 'fluente', ciclo: 'anual', urlSucesso: 'http://x/ok', urlCancelado: 'http://x/nao' });
+    return { cobranca: new CobrancaStripe(falso, { produtos: PRODUTOS, segredoWebhook: SEGREDO }), chamadas };
+  }
+
+  const PEDIDO = { clienteId: 'cus_1', contaId: 'conta_1', plano: 'fluente', ciclo: 'anual', urlSucesso: 'http://x/ok', urlCancelado: 'http://x/nao' } as const;
+
+  it('cobra o preço do catálogo achado pela lookup_key, com as marcas da conta (sem price_data)', async () => {
+    const { cobranca, chamadas } = clienteComCatalogo([preco('pro', 'mensal'), preco('fluente', 'anual')]);
+    const r = await cobranca.criarCheckout(PEDIDO);
     expect(r.url).toBe('https://checkout.exemplo/abc');
-    expect(params).toMatchObject({
+    expect(chamadas.precos).toEqual([{ lookup_keys: ['fluente_anual'], active: true }]);
+    expect(chamadas.sessoes[0]).toMatchObject({
       mode: 'subscription',
       customer: 'cus_1',
       client_reference_id: 'conta_1',
       locale: 'pt-BR',
+      line_items: [{ price: 'price_fluente_anual', quantity: 1 }],
       metadata: { conta: 'conta_1', plano: 'fluente', ciclo: 'anual' },
       subscription_data: { metadata: { conta: 'conta_1', plano: 'fluente', ciclo: 'anual' } },
       success_url: 'http://x/ok',
       cancel_url: 'http://x/nao',
     });
-    expect(params?.line_items?.[0]).toMatchObject({
-      quantity: 1,
-      price_data: { currency: 'brl', unit_amount: PRECOS.fluente.anual, recurring: { interval: 'year' }, product: 'prod_fluente' },
-    });
+    expect(JSON.stringify(chamadas.sessoes[0])).not.toContain('price_data');
+  });
+
+  it('cada plano e ciclo usa a sua chave: pro_mensal, pro_anual, fluente_mensal, fluente_anual', async () => {
+    const todos = (['pro', 'fluente'] as const).flatMap((plano) => (['mensal', 'anual'] as const).map((ciclo) => preco(plano, ciclo)));
+    const { cobranca, chamadas } = clienteComCatalogo(todos);
+    for (const plano of ['pro', 'fluente'] as const) {
+      for (const ciclo of ['mensal', 'anual'] as const) await cobranca.criarCheckout({ ...PEDIDO, plano, ciclo });
+    }
+    expect(chamadas.precos.map((p) => p.lookup_keys?.[0])).toEqual(['pro_mensal', 'pro_anual', 'fluente_mensal', 'fluente_anual']);
+    expect(chamadas.sessoes.map((s) => s.line_items?.[0])).toEqual(
+      todos.map((p) => ({ price: p.id, quantity: 1 })),
+    );
+  });
+
+  it('preço que não está no catálogo: erro que manda rodar o script, e nenhuma página de pagamento', async () => {
+    const { cobranca, chamadas } = clienteComCatalogo([preco('pro', 'mensal')]);
+    const erro = await cobranca.criarCheckout(PEDIDO).catch((e) => e);
+    expect(erro).toBeInstanceOf(ErroCatalogo);
+    expect(erro.message).toContain('fluente_anual');
+    expect(erro.message).toContain('npm run catalogo');
+    expect(chamadas.sessoes).toEqual([]);
+  });
+
+  it.each([
+    ['valor', { unit_amount: PRECOS.fluente.anual - 100 }, `valor ${PRECOS.fluente.anual - 100} centavos`],
+    ['moeda', { currency: 'usd' }, 'moeda usd'],
+    ['intervalo', { recurring: { interval: 'month', interval_count: 1 } }, 'cobrança a cada 1 month'],
+    ['produto', { product: 'prod_pro' }, 'produto diferente'],
+    ['cobrança única', { recurring: null }, 'cobrança única'],
+  ] as const)('preço do catálogo com %s diferente do contrato: não abre o checkout', async (_nome, extra, trecho) => {
+    const { cobranca, chamadas } = clienteComCatalogo([preco('fluente', 'anual', extra as Partial<PrecoStripe>)]);
+    const erro = await cobranca.criarCheckout(PEDIDO).catch((e) => e);
+    expect(erro).toBeInstanceOf(ErroCatalogo);
+    expect(erro.message).toContain(trecho);
+    expect(chamadas.sessoes).toEqual([]);
   });
 });
 
