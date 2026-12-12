@@ -63,7 +63,7 @@ async function iniciar(): Promise<void> {
   const cab = h('header', { class: 'cab' }, h('div', { class: 'grip' }), abas, h('div', { class: 'espaco' }), minimizar, fechar);
 
   // Rodapé: "Faltam 2 pedidos hoje" à esquerda (só no plano Grátis) e a etiqueta de voz à direita.
-  const contador = h('span', { class: 'contador', hidden: true });
+  const contador = h('span', { class: 'pedidos-hoje', hidden: true });
   const etiquetaVoz = h('span', { class: 'voz' });
   const rodape = h('div', { class: 'rodape', role: 'status', 'aria-live': 'off' }, contador, etiquetaVoz);
   const faixa = criarFaixaAtualizacao();

@@ -25,6 +25,7 @@ import { pedirPermissaoMicrofone, permissaoConcedida } from './microfone';
 import { RepositorioPalavras } from './palavras';
 import { ServicoVoz } from './voz';
 import { criarMotorKokoro } from './voz/kokoro';
+import { tutorFalsoAtivo } from './tutor';
 import { resumoSeguroDeErro } from './tutor/sanitizar';
 
 const modoTeste = process.env.INGLES_TESTE === '1';
@@ -169,7 +170,8 @@ async function iniciar(): Promise<void> {
       guardar: (sessao) => config.guardarSessaoConta(sessao),
       apagar: () => config.apagarSessaoConta(),
     },
-    temChavePropria: () => config.obterChaveClaude() !== null,
+    // O tutor falso dos testes faz o papel de uma chave própria: o chat não pede login para quem testa sem servidor.
+    temChavePropria: () => config.obterChaveClaude() !== null || tutorFalsoAtivo(),
     abrirExterno,
     permitirUrlLocal: modoTeste || !app.isPackaged,
     aoMudar: (estado) => janelas.enviarParaTodas(CANAL.contaMudou, estado),
