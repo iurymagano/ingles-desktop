@@ -1,4 +1,4 @@
-import { type IpcMainEvent, type IpcMainInvokeEvent, clipboard, ipcMain } from 'electron';
+import { type IpcMainEvent, type IpcMainInvokeEvent, app, clipboard, ipcMain } from 'electron';
 import { z } from 'zod';
 import { CANAL } from '../shared/canais';
 import { MAX_AMOSTRAS_FALA } from '../shared/audio-pcm';
@@ -110,18 +110,18 @@ export function registrarIpc({ janelas, config, palavras, voz, fala, conta, atua
   };
 
   tratar(CANAL.tutorPerguntar, async (texto: unknown) => {
-    const r = await perguntar(Texto.parse(texto), config, process.env, conta);
+    const r = await perguntar(Texto.parse(texto), config, process.env, conta, app.isPackaged);
     if (r.ok) guardarTrechos(r.resposta.frase_en, r.resposta.trechos);
     return r;
   });
   tratar(CANAL.tutorConversar, async (pedido: unknown) => {
     const dado = PedidoConversaSchema.parse(pedido);
-    const r = await conversar(dado, config, process.env, conta);
+    const r = await conversar(dado, config, process.env, conta, app.isPackaged);
     // A origem da palavra é o que a pessoa escreveu ("como eu digo...?"), que é o que ela vai reconhecer.
     if (r.ok && r.resposta.ajuda) guardarTrechos(dado.mensagem.trim() || r.resposta.ajuda.frase_en, r.resposta.ajuda.trechos);
     return r;
   });
-  tratar(CANAL.tutorCorrigir, (texto: unknown) => corrigir(TextoLongo.parse(texto), config, process.env, conta));
+  tratar(CANAL.tutorCorrigir, (texto: unknown) => corrigir(TextoLongo.parse(texto), config, process.env, conta, app.isPackaged));
   tratar(CANAL.copiar, (texto: unknown) => {
     clipboard.writeText(TextoLongo.parse(texto));
   });

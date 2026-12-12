@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ConfigMain } from '../../src/main/config';
 import { erroTutorDaFalha, perguntarPeloServidor, conversarPeloServidor, corrigirPeloServidor, type ContaParaTutor } from '../../src/main/conta/tutor-servidor';
-import { perguntar, conversar, corrigir, escolherRota } from '../../src/main/tutor';
+import { perguntar, conversar, corrigir, escolherRota, tutorFalsoAtivo } from '../../src/main/tutor';
 import { ERRO_PRECISA_ENTRAR } from '../../src/main/tutor/erros';
 import { RESPOSTA_EXPLICAR, falha, http, ok, uso } from './ajuda-conta';
 import type { ClienteServidorLike } from '../../src/main/conta/cliente';
@@ -29,6 +29,10 @@ function contaFalsa(resposta: Partial<ClienteServidorLike>, logada = true) {
   return { conta, aplicarUso, aplicarLimite };
 }
 
+/** `empacotado` do app: DEV = `npm run dev`; INSTALADO = app empacotado. */
+const DEV = false;
+const INSTALADO = true;
+
 const config = (chave: string | null) => ({ obterChaveClaude: () => chave, modeloEfetivo: () => 'm' }) as unknown as ConfigMain;
 
 describe('escolherRota', () => {
@@ -53,15 +57,15 @@ describe('perguntar, conversar e corrigir: o caminho de cada rota', () => {
   it('sem chave e sem login, pede para entrar (e não fala com ninguém)', async () => {
     const { conta } = contaFalsa({}, false);
     const esperado = { ok: false, erro: ERRO_PRECISA_ENTRAR };
-    expect(await perguntar('Oi', config(null), sem, conta)).toEqual(esperado);
-    expect(await conversar({}, config(null), sem, conta)).toEqual(esperado);
-    expect(await corrigir('Oi', config(null), sem, conta)).toEqual(esperado);
-    expect(await perguntar('Oi', config(null), sem)).toEqual(esperado);
+    expect(await perguntar('Oi', config(null), sem, conta, DEV)).toEqual(esperado);
+    expect(await conversar({}, config(null), sem, conta, DEV)).toEqual(esperado);
+    expect(await corrigir('Oi', config(null), sem, conta, DEV)).toEqual(esperado);
+    expect(await perguntar('Oi', config(null), sem, undefined, DEV)).toEqual(esperado);
   });
 
   it('com login e sem chave, usa o servidor', async () => {
     const { conta, aplicarUso } = contaFalsa({});
-    const r = await perguntar('Oi, tudo bem?', config(null), sem, conta);
+    const r = await perguntar('Oi, tudo bem?', config(null), sem, conta, DEV);
     expect(r).toMatchObject({ ok: true, resposta: { frase_en: 'Could I have the check, please?' } });
     expect(aplicarUso).toHaveBeenCalledWith(uso({ hoje: 4 }));
   });
@@ -70,14 +74,48 @@ describe('perguntar, conversar e corrigir: o caminho de cada rota', () => {
     const explicar = vi.fn();
     const { conta } = contaFalsa({ explicar });
     // chave própria + tutor falso: cai no falso, sem tocar no servidor
-    const r = await perguntar('Hello there', config('chave-propria-de-teste'), falso, conta);
+    const r = await perguntar('Hello there', config('chave-propria-de-teste'), falso, conta, DEV);
     expect(r.ok).toBe(true);
     expect(explicar).not.toHaveBeenCalled();
   });
 
   it('com o tutor falso e sem login, segue no falso (testes de sempre)', async () => {
-    const r = await perguntar('Hello there', config(null), falso);
+    const r = await perguntar('Hello there', config(null), falso, undefined, DEV);
     expect(r.ok).toBe(true);
+  });
+
+  it('no app instalado sem modo de teste, INGLES_TUTOR=falso é ignorado: sem login, pede para entrar', async () => {
+    const esperado = { ok: false, erro: ERRO_PRECISA_ENTRAR };
+    expect(await perguntar('Hello there', config(null), falso, undefined, INSTALADO)).toEqual(esperado);
+    expect(await conversar({}, config(null), falso, undefined, INSTALADO)).toEqual(esperado);
+    expect(await corrigir('Hello there', config(null), falso, undefined, INSTALADO)).toEqual(esperado);
+  });
+
+  it('no app instalado sem modo de teste, o tutor falso não esconde o servidor nem a chave', async () => {
+    const { conta, aplicarUso } = contaFalsa({});
+    const r = await perguntar('Oi, tudo bem?', config(null), falso, conta, INSTALADO);
+    expect(r).toMatchObject({ ok: true, resposta: { frase_en: 'Could I have the check, please?' } });
+    expect(aplicarUso).toHaveBeenCalled();
+  });
+
+  it('no app instalado em modo de teste, o tutor falso vale (e2e e fumaça do pacote)', async () => {
+    const r = await perguntar('Hello there', config(null), { ...falso, INGLES_TESTE: '1' }, undefined, INSTALADO);
+    expect(r.ok).toBe(true);
+  });
+});
+
+describe('tutorFalsoAtivo: só em teste ou em dev', () => {
+  it.each([
+    [{ INGLES_TUTOR: 'falso' }, false, true], // dev: fora do pacote
+    [{ INGLES_TUTOR: 'falso', INGLES_TESTE: '1' }, true, true], // pacote em modo de teste
+    [{ INGLES_TUTOR: 'falso', INGLES_TESTE: '1', INGLES_TESTE_OCULTO: '1' }, true, true],
+    [{ INGLES_TUTOR: 'falso' }, true, false], // app instalado: ignora
+    [{ INGLES_TUTOR: 'falso', INGLES_TESTE_OCULTO: '1' }, true, false], // oculto sozinho não liga o modo de teste
+    [{ INGLES_TUTOR: 'falso', INGLES_TESTE: '0' }, true, false],
+    [{ INGLES_TESTE: '1' }, false, false], // sem pedir o falso, nunca é falso
+    [{ INGLES_TUTOR: 'claude', INGLES_TESTE: '1' }, false, false],
+  ] as const)('%j empacotado=%s -> %s', (env, empacotado, esperado) => {
+    expect(tutorFalsoAtivo(env as NodeJS.ProcessEnv, empacotado)).toBe(esperado);
   });
 });
 

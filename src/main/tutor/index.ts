@@ -12,8 +12,14 @@ import { conversarFalso, corrigirFalso, perguntarFalso } from './falso';
 
 export { MODELO_PADRAO };
 
-export function tutorFalsoAtivo(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.INGLES_TUTOR === 'falso';
+/**
+ * O tutor falso (INGLES_TUTOR=falso) só vale em teste ou em desenvolvimento: com INGLES_TESTE=1 (os e2e e a fumaça) ou
+ * fora do app empacotado (`npm run dev`). No app instalado sem modo de teste, a variável é ignorada: sem isso, quem
+ * controla o ambiente pularia o login e receberia respostas falsas.
+ */
+export function tutorFalsoAtivo(env: NodeJS.ProcessEnv, empacotado: boolean): boolean {
+  if (env.INGLES_TUTOR !== 'falso') return false;
+  return env.INGLES_TESTE === '1' || !empacotado;
 }
 
 /** A conta, como o tutor a enxerga: saber se há login e chamar o servidor. */
@@ -35,8 +41,12 @@ export function escolherRota(op: { temChave: boolean; logada: boolean; falso: bo
   return op.falso ? 'falso' : 'entrar';
 }
 
-function rotaDe(config: ConfigMain, conta: ContaDoTutor | undefined, env: NodeJS.ProcessEnv): RotaTutor {
-  return escolherRota({ temChave: config.obterChaveClaude() !== null, logada: conta?.logada() ?? false, falso: tutorFalsoAtivo(env) });
+function rotaDe(config: ConfigMain, conta: ContaDoTutor | undefined, env: NodeJS.ProcessEnv, empacotado: boolean): RotaTutor {
+  return escolherRota({
+    temChave: config.obterChaveClaude() !== null,
+    logada: conta?.logada() ?? false,
+    falso: tutorFalsoAtivo(env, empacotado),
+  });
 }
 
 function depsDoClaude(config: ConfigMain): DepsClaude {
@@ -47,10 +57,11 @@ function depsDoClaude(config: ConfigMain): DepsClaude {
 export async function perguntar(
   texto: string,
   config: ConfigMain,
-  env: NodeJS.ProcessEnv = process.env,
-  conta?: ContaDoTutor,
+  env: NodeJS.ProcessEnv,
+  conta: ContaDoTutor | undefined,
+  empacotado: boolean,
 ): Promise<ResultadoTutor> {
-  switch (rotaDe(config, conta, env)) {
+  switch (rotaDe(config, conta, env, empacotado)) {
     case 'falso':
       return perguntarFalso(texto);
     case 'servidor':
@@ -65,10 +76,11 @@ export async function perguntar(
 export async function conversar(
   pedido: unknown,
   config: ConfigMain,
-  env: NodeJS.ProcessEnv = process.env,
-  conta?: ContaDoTutor,
+  env: NodeJS.ProcessEnv,
+  conta: ContaDoTutor | undefined,
+  empacotado: boolean,
 ): Promise<ResultadoConversa> {
-  switch (rotaDe(config, conta, env)) {
+  switch (rotaDe(config, conta, env, empacotado)) {
     case 'falso':
       return conversarFalso(pedido);
     case 'servidor':
@@ -83,10 +95,11 @@ export async function conversar(
 export async function corrigir(
   texto: string,
   config: ConfigMain,
-  env: NodeJS.ProcessEnv = process.env,
-  conta?: ContaDoTutor,
+  env: NodeJS.ProcessEnv,
+  conta: ContaDoTutor | undefined,
+  empacotado: boolean,
 ): Promise<ResultadoCorrecao> {
-  switch (rotaDe(config, conta, env)) {
+  switch (rotaDe(config, conta, env, empacotado)) {
     case 'falso':
       return corrigirFalso(texto);
     case 'servidor':

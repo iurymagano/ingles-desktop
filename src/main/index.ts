@@ -171,7 +171,8 @@ async function iniciar(): Promise<void> {
       apagar: () => config.apagarSessaoConta(),
     },
     // O tutor falso dos testes faz o papel de uma chave própria: o chat não pede login para quem testa sem servidor.
-    temChavePropria: () => config.obterChaveClaude() !== null || tutorFalsoAtivo(),
+    // Só em teste ou em dev: no app empacotado sem modo de teste, INGLES_TUTOR=falso não vale (ver tutorFalsoAtivo).
+    temChavePropria: () => config.obterChaveClaude() !== null || tutorFalsoAtivo(process.env, app.isPackaged),
     abrirExterno,
     permitirUrlLocal: modoTeste || !app.isPackaged,
     aoMudar: (estado) => janelas.enviarParaTodas(CANAL.contaMudou, estado),
