@@ -1,7 +1,7 @@
 // Textos e contas das telas de conta, sem DOM: o que a pessoa lê sobre plano, uso e assinatura.
 // Tudo em pt-BR, no fuso de Brasília (o dia do servidor também vira à 0h lá).
-import type { Assinatura, Ciclo, Plano, StatusAssinatura, Uso } from './api-servidor';
-import { LIMITE_DIA_GRATIS, PLANOS_PAGOS, nomeDoPlano } from './planos';
+import type { Assinatura, Ciclo, Plano, PlanoPago, StatusAssinatura, Uso } from './api-servidor';
+import { LIMITE_DIA_GRATIS, PLANOS_PAGOS, economiaDoAnual, mensalidadeDoAnual, nomeDoPlano, precoDoPlano } from './planos';
 
 export const FUSO = 'America/Sao_Paulo';
 
@@ -68,6 +68,13 @@ export function medida(usados: number, limite: number): { usados: string; resto:
   const u = numero(usados);
   const resto = ` de ${numero(limite)} pedidos`;
   return { usados: u, resto, texto: `${u}${resto}` };
+}
+
+/** Quanto da barra está cheia (0 a 100, duas casas), sem passar de 100 mesmo se o uso estourou o limite. */
+export function percentual(usados: number, limite: number): number {
+  if (limite <= 0) return 0;
+  const p = (Math.max(0, usados) / limite) * 100;
+  return Math.round(Math.min(100, p) * 100) / 100;
 }
 
 /** Texto falado do medidor: "7 de 10 pedidos usados hoje". */
@@ -212,3 +219,44 @@ export function precoPorCiclo(centavos: number, ciclo: Ciclo): { valor: string; 
 export function textoDeCobranca(centavos: number, ciclo: Ciclo): string {
   return `Cobrança de ${reais(centavos)} por ${ciclo === 'mensal' ? 'mês' : 'ano'}.`;
 }
+
+/** Texto de um plano na lista de escolha, em pedaços: `forte` vai em negrito. */
+export interface ParteDeTexto {
+  texto: string;
+  forte: boolean;
+}
+
+export function descricaoDoPlano(plano: PlanoPago): ParteDeTexto[] {
+  const dados = PLANOS_PAGOS[plano];
+  if (dados.limiteAvancado !== null) {
+    return [
+      { texto: 'Tutor avançado nos ', forte: false },
+      { texto: `primeiros ${dados.limiteAvancado}`, forte: true },
+      { texto: ' pedidos do mês. Uso justo de ', forte: false },
+      { texto: String(dados.limiteMes), forte: true },
+      { texto: '.', forte: false },
+    ];
+  }
+  return [
+    { texto: 'Uso justo de ', forte: false },
+    { texto: `${dados.limiteMes} pedidos`, forte: true },
+    { texto: ' por mês.', forte: false },
+  ];
+}
+
+/** "Equivale a R$ 12,42 por mês, 38% menos que o mensal." */
+export function linhaDoAnual(plano: PlanoPago): string {
+  return `Equivale a ${reais(mensalidadeDoAnual(plano))} por mês, ${economiaDoAnual(plano)}% menos que o mensal.`;
+}
+
+export function rotuloAssinar(plano: PlanoPago): string {
+  return `Assinar o ${nomeDoPlano(plano)}`;
+}
+
+/** Nota sob o botão "Assinar o ...". */
+export function notaDeAssinatura(plano: PlanoPago, ciclo: Ciclo): string {
+  return `${textoDeCobranca(precoDoPlano(plano, ciclo), ciclo)} O pagamento abre no navegador, na Stripe. Você cancela quando quiser, em Preferências, e mantém o acesso até o fim do período pago.`;
+}
+
+export const TEXTO_STRIPE_ABRIU = 'A Stripe abriu no navegador. Volte aqui quando terminar o pagamento.';
+export const TEXTO_STRIPE_FALHOU = 'Não deu para abrir a Stripe. Tente de novo.';

@@ -4,14 +4,19 @@ import {
   acoesDaAssinatura,
   cronometro,
   dataNumerica,
+  descricaoDoPlano,
   dataPorExtenso,
   emailValido,
+  linhaDoAnual,
   medida,
+  notaDeAssinatura,
   notaDoMes,
   numero,
+  percentual,
   precoPorCiclo,
   reais,
   renovacaoDoMes,
+  rotuloAssinar,
   soDigitosDoCodigo,
   textoContador,
   textoDaAssinatura,
@@ -223,5 +228,39 @@ describe('entrar', () => {
     expect(soDigitosDoCodigo('123 456')).toBe('123456');
     expect(soDigitosDoCodigo('12-34-56-78')).toBe('123456');
     expect(soDigitosDoCodigo('abc1d2')).toBe('12');
+  });
+});
+
+describe('percentual do medidor', () => {
+  it('conta a parte cheia e nunca passa de 100', () => {
+    expect(percentual(0, 10)).toBe(0);
+    expect(percentual(7, 10)).toBe(70);
+    expect(percentual(312, 1500)).toBe(20.8);
+    expect(percentual(1600, 1500)).toBe(100);
+    expect(percentual(5, 0)).toBe(0);
+    expect(percentual(-3, 10)).toBe(0);
+  });
+  it('a marca do Fluente cai em 20% da barra de 3000', () => {
+    expect(percentual(600, 3000)).toBe(20);
+  });
+});
+
+describe('escolha de plano', () => {
+  const junto = (partes: Array<{ texto: string; forte: boolean }>) => partes.map((p) => (p.forte ? `**${p.texto}**` : p.texto)).join('');
+  it('descreve cada plano com os números em negrito', () => {
+    expect(junto(descricaoDoPlano('pro'))).toBe('Uso justo de **1500 pedidos** por mês.');
+    expect(junto(descricaoDoPlano('fluente'))).toBe('Tutor avançado nos **primeiros 600** pedidos do mês. Uso justo de **3000**.');
+  });
+  it('linha do anual com a mensalidade equivalente e a economia', () => {
+    expect(linhaDoAnual('pro')).toBe('Equivale a R$ 12,42 por mês, 38% menos que o mensal.');
+    expect(linhaDoAnual('fluente')).toBe('Equivale a R$ 33,25 por mês, 33% menos que o mensal.');
+  });
+  it('botão e nota seguem o plano e o ciclo', () => {
+    expect(rotuloAssinar('pro')).toBe('Assinar o Pro');
+    expect(rotuloAssinar('fluente')).toBe('Assinar o Fluente');
+    expect(notaDeAssinatura('pro', 'mensal')).toBe(
+      'Cobrança de R$ 19,90 por mês. O pagamento abre no navegador, na Stripe. Você cancela quando quiser, em Preferências, e mantém o acesso até o fim do período pago.',
+    );
+    expect(notaDeAssinatura('fluente', 'anual')).toMatch(/^Cobrança de R\$ 399 por ano\. O pagamento abre/);
   });
 });
