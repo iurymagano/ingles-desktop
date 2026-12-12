@@ -161,6 +161,9 @@ async function iniciar(): Promise<void> {
   setTimeout(() => voz.preaquecer(), 1500);
 
   app.on('second-instance', () => janelas.abrirChat());
+  // macOS: abrir o app de novo (Finder, Spotlight, Launchpad) com ele já rodando só manda 'activate'.
+  // Sem ícone no Dock e com a barra de menus cheia, este é o jeito de trazer o chat de volta.
+  app.on('activate', () => janelas.abrirChat());
   app.on('before-quit', () => {
     janelas.prepararSaida();
     voz.parar();

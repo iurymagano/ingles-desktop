@@ -132,3 +132,12 @@ test('o modo bolinha e a posição da janela são lembrados ao abrir de novo', a
     await novo.close();
   }
 });
+
+test('abrir o app de novo (evento activate do macOS) traz o chat fechado de volta', async () => {
+  await s.chat.getByRole('button', { name: 'Fechar' }).click();
+  await expect.poll(async () => (await estadoDasJanelas(s)).chatVisivel).toBe(false);
+  await s.app.evaluate(({ app }) => {
+    app.emit('activate');
+  });
+  await expect.poll(async () => (await estadoDasJanelas(s)).chatVisivel).toBe(true);
+});
