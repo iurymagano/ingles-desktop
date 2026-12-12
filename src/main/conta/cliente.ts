@@ -19,6 +19,7 @@ import {
   EsquemaRespostaCheckout,
   EsquemaRespostaCodigo,
   EsquemaRespostaEntrar,
+  EsquemaRespostaExcluir,
   EsquemaRespostaPortal,
   EsquemaRespostaRenovar,
   EsquemaRespostaTutor,
@@ -69,6 +70,8 @@ export interface ClienteServidorLike {
   checkout(tokenAcesso: string, plano: PlanoPago, ciclo: Ciclo): Promise<Retorno<string>>;
   portal(tokenAcesso: string): Promise<Retorno<string>>;
   cancelar(tokenAcesso: string): Promise<Retorno<Assinatura>>;
+  /** Apaga a conta no servidor (e encerra a assinatura na hora). Não tem volta. */
+  excluir(tokenAcesso: string): Promise<Retorno<void>>;
 }
 
 export interface OpcoesCliente {
@@ -111,7 +114,18 @@ export function juntarUrl(base: string, caminho: string): string {
   return `${base.replace(/\/+$/, '')}${caminho}`;
 }
 
-type Rota = (typeof ROTAS)[keyof typeof ROTAS];
+interface Rota {
+  readonly metodo: 'GET' | 'POST' | 'DELETE';
+  readonly caminho: string;
+  readonly autenticada: boolean;
+}
+
+/**
+ * Excluir a conta: DELETE /v1/conta -> { excluida: true }. O servidor (feat/servidor) cria a rota como
+ * `ROTAS.excluirConta` no contrato; até as duas branches se juntarem o app usa esta cópia.
+ * TODO: trocar por `ROTAS.excluirConta` quando o contrato tiver a rota.
+ */
+export const ROTA_EXCLUIR_CONTA: Rota = { metodo: 'DELETE', caminho: '/v1/conta', autenticada: true };
 
 export class ClienteServidor implements ClienteServidorLike {
   private readonly timeoutMs: number;
@@ -215,6 +229,11 @@ export class ClienteServidor implements ClienteServidorLike {
   async cancelar(tokenAcesso: string): Promise<Retorno<Assinatura>> {
     const r = await this.chamar(ROTAS.cancelar, EsquemaRespostaCancelar, { token: tokenAcesso });
     return r.ok ? { ok: true, valor: r.valor.assinatura } : r;
+  }
+
+  async excluir(tokenAcesso: string): Promise<Retorno<void>> {
+    const r = await this.chamar(ROTA_EXCLUIR_CONTA, EsquemaRespostaExcluir, { token: tokenAcesso });
+    return r.ok ? { ok: true, valor: undefined } : r;
   }
 }
 

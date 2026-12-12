@@ -47,6 +47,7 @@ export const EsquemaRespostaCheckout = z.object({ url: Texto(2000) });
 export const EsquemaRespostaPortal = z.object({ url: Texto(2000) }) satisfies z.ZodType<RespostaPortal>;
 export const EsquemaRespostaCancelar = z.object({ assinatura: EsquemaAssinatura });
 export const EsquemaRespostaSair = z.object({}).passthrough();
+export const EsquemaRespostaExcluir = z.object({ excluida: z.literal(true) });
 /** A resposta do tutor é conferida depois, com os mesmos validadores do uso direto (validarResposta e afins). */
 export const EsquemaRespostaTutor = z.object({ resposta: z.unknown(), uso: EsquemaUso });
 

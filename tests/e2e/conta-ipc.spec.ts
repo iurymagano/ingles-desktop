@@ -118,6 +118,51 @@ test('depois de pagar, voltar ao app mostra o plano novo; gerenciar abre o porta
   expect(cancelou.estado.conta?.plano).toBe('pro'); // o acesso continua até a data
 });
 
+test('excluir a conta: o servidor apaga, o cofre esvazia e o tutor volta a pedir para entrar', async () => {
+  await abrir();
+  await entrar();
+  await ponte('conta.assinar', 'pro', 'mensal');
+  servidor.confirmarPagamento('pro', 'mensal');
+  await ponte('conta.atualizar');
+  expect(await gancho((g) => g.config.lerSessaoConta() !== null)).toBe(true);
+
+  const r = await ponte<{ ok: boolean; estado: EstadoConta }>('conta.excluir');
+  expect(r).toMatchObject({ ok: true, estado: { logada: false, modo: 'sem-conta', conta: null, email: null, aguardandoPagamento: false } });
+
+  // DELETE /v1/conta com o token de acesso, e nenhum "sair" depois (a conta já não existe).
+  const pedido = servidor.chamadas.find((c) => c.metodo === 'DELETE');
+  expect(pedido).toMatchObject({ caminho: '/v1/conta' });
+  expect(pedido?.token).toMatch(/^acesso-falso-/);
+  expect(servidor.contaExcluida()).toBe(true);
+  expect(servidor.chamadas.some((c) => c.caminho === '/v1/auth/sair')).toBe(false);
+
+  // A sessão saiu do cofre e do disco; o estado volta para "precisa entrar".
+  expect(await gancho((g) => g.config.lerSessaoConta())).toBeNull();
+  expect(await ponte<EstadoConta>('conta.obter')).toMatchObject({ logada: false, modo: 'sem-conta' });
+  expect(await ponte('tutor.perguntar', 'Hello again')).toMatchObject({ ok: false, erro: { codigo: 'precisa-entrar' } });
+});
+
+test('excluir a conta com o servidor fora do ar: continua logada e dá para tentar de novo', async () => {
+  await abrir();
+  await entrar();
+  servidor.falharExclusao(503);
+  expect(await ponte('conta.excluir')).toMatchObject({ ok: false, erro: { codigo: 'indisponivel', tentarDeNovo: true } });
+  expect(servidor.contaExcluida()).toBe(false);
+  expect(await ponte<EstadoConta>('conta.obter')).toMatchObject({ logada: true, modo: 'conta' });
+  expect(await gancho((g) => g.config.lerSessaoConta() !== null)).toBe(true);
+
+  servidor.falharExclusao(null);
+  expect(await ponte('conta.excluir')).toMatchObject({ ok: true });
+  expect(servidor.contaExcluida()).toBe(true);
+  expect(await ponte<EstadoConta>('conta.obter')).toMatchObject({ logada: false });
+});
+
+test('excluir a conta sem estar logada não vai ao servidor', async () => {
+  await abrir();
+  expect(await ponte('conta.excluir')).toMatchObject({ ok: false, erro: { codigo: 'nao-logada' } });
+  expect(servidor.chamadas).toEqual([]);
+});
+
 test('token de acesso vencido: o app renova sozinho e a pessoa nem percebe', async () => {
   await abrir();
   await entrar();

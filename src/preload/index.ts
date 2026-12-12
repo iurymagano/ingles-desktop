@@ -64,6 +64,7 @@ const api: ApiIngles = {
     assinar: (plano, ciclo) => ipcRenderer.invoke(CANAL.contaAssinar, plano, ciclo),
     gerenciar: () => ipcRenderer.invoke(CANAL.contaGerenciar),
     cancelar: () => ipcRenderer.invoke(CANAL.contaCancelar),
+    excluir: () => ipcRenderer.invoke(CANAL.contaExcluir),
     aoMudar: (cb) => assinar(CANAL.contaMudou, cb),
   },
   atualizacao: {

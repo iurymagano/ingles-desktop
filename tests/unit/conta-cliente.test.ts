@@ -78,6 +78,28 @@ describe('ClienteServidor: pedidos', () => {
     const { c } = cliente(new Response(null, { status: 204 }));
     expect(await c.sair('t')).toEqual({ ok: true, valor: undefined });
   });
+
+  it('excluir a conta usa DELETE /v1/conta com o token e sem corpo', async () => {
+    const { c, chamadas } = cliente(json(200, { excluida: true }));
+    expect(await c.excluir('token-de-acesso')).toEqual({ ok: true, valor: undefined });
+    const { url, init } = chamadas[0]!;
+    expect(url).toBe('https://api.exemplo.com/v1/conta');
+    expect(init.method).toBe('DELETE');
+    expect(init.body).toBeUndefined();
+    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer token-de-acesso');
+    expect(init.redirect).toBe('error');
+  });
+
+  it('excluir só vale com a confirmação do servidor ({ excluida: true })', async () => {
+    expect(await cliente(json(200, { excluida: false })).c.excluir('t')).toEqual({ ok: false, falha: { tipo: 'formato' } });
+    expect(await cliente(json(200, {})).c.excluir('t')).toEqual({ ok: false, falha: { tipo: 'formato' } });
+  });
+
+  it('excluir sem token não chama a rede', async () => {
+    const { c, chamadas } = cliente(json(200, { excluida: true }));
+    expect(await c.excluir('')).toMatchObject({ ok: false, falha: { tipo: 'http', status: 401 } });
+    expect(chamadas).toEqual([]);
+  });
 });
 
 describe('ClienteServidor: falhas', () => {

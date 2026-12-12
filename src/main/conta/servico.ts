@@ -372,6 +372,17 @@ export class ServicoConta {
     const estado = await this.atualizar();
     return { ok: true, estado, aviso: avisoDeCancelamento(r.valor.plano, r.valor.ateEm) };
   }
+
+  /**
+   * Apaga a conta no servidor (e-mail, plano e uso; a assinatura acaba na hora, sem reembolso automático).
+   * Só depois que o servidor confirma é que a sessão sai do cofre: se falhar, a pessoa continua logada e pode tentar de novo.
+   */
+  async excluir(): Promise<ResultadoConta<{ estado: EstadoConta }>> {
+    const r = await this.chamar((c, token) => c.excluir(token));
+    if (!r.ok) return { ok: false, erro: erroDaConta(r.falha) };
+    this.encerrar();
+    return { ok: true, estado: this.estado() };
+  }
 }
 
 const NOME_PLANO: Record<string, string> = { pro: 'Pro', fluente: 'Fluente' };

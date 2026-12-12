@@ -129,6 +129,7 @@ export function registrarIpc({ janelas, config, palavras, voz, fala, conta, atua
   tratar(CANAL.contaAssinar, (plano: unknown, ciclo: unknown) => conta.assinar(PlanoPagoSchema.parse(plano), CicloSchema.parse(ciclo)));
   tratar(CANAL.contaGerenciar, () => conta.gerenciar());
   tratar(CANAL.contaCancelar, () => conta.cancelar());
+  tratar(CANAL.contaExcluir, () => conta.excluir());
 
   tratar(CANAL.atualizacaoObter, () => atualizacao.estado());
   tratar(CANAL.atualizacaoExecutar, () => {

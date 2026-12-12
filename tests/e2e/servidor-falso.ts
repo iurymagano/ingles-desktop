@@ -41,6 +41,10 @@ export interface ServidorFalso {
   encerrarSessoes(): void;
   /** Muda o estado da assinatura (ex.: atrasada). */
   definirStatus(status: Assinatura['status']): void;
+  /** Próxima exclusão de conta responde este erro (503, por exemplo); null volta ao normal. */
+  falharExclusao(status: number | null): void;
+  /** true depois de DELETE /v1/conta: a conta, a assinatura e as sessões deixaram de existir. */
+  contaExcluida(): boolean;
   conta(): Conta;
   fechar(): Promise<void>;
 }
@@ -75,6 +79,8 @@ export async function iniciarServidorFalso(op: OpcoesServidorFalso = {}): Promis
   let acessoValido = '';
   let renovacaoValida = '';
   let renovacoes = 0;
+  let excluida = false;
+  let falhaAoExcluir: number | null = null;
   const validade = (op.validadeSegundos ?? 3600) * 1000;
 
   const limiteDoPlano = (): number | null => (plano === 'gratis' ? limiteGratis : null);
@@ -130,6 +136,16 @@ export async function iniciarServidorFalso(op: OpcoesServidorFalso = {}): Promis
       if (!token || token !== acessoValido) return erro(401, 'nao_autenticado', 'Sessão vencida. Entre de novo.');
 
       if (caminho === '/v1/auth/sair') return responder(200, {});
+      // DELETE /v1/conta (ROTAS.excluirConta): cancela a assinatura na hora e apaga a conta.
+      if (caminho === '/v1/conta' && req.method === 'DELETE') {
+        if (falhaAoExcluir !== null) return erro(falhaAoExcluir, 'indisponivel', 'Não consegui excluir agora. Tente de novo em instantes.');
+        excluida = true;
+        assinatura = null;
+        plano = 'gratis';
+        acessoValido = '';
+        renovacaoValida = '';
+        return responder(200, { excluida: true });
+      }
       if (caminho === '/v1/conta') return responder(200, conta());
       if (caminho === '/v1/tutor/explicar') {
         const limite = limiteDoPlano();
@@ -180,6 +196,10 @@ export async function iniciarServidorFalso(op: OpcoesServidorFalso = {}): Promis
     definirStatus(status) {
       if (assinatura) assinatura = { ...assinatura, status };
     },
+    falharExclusao(status) {
+      falhaAoExcluir = status;
+    },
+    contaExcluida: () => excluida,
     conta,
     fechar: () =>
       new Promise<void>((ok) => {

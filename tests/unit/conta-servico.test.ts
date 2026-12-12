@@ -235,6 +235,77 @@ describe('ServicoConta: sair', () => {
   });
 });
 
+describe('ServicoConta: excluir a conta', () => {
+  it('apaga no servidor, tira a sessão do cofre e volta para "precisa entrar"', async () => {
+    const excluir = vi.fn(() => Promise.resolve(ok(undefined)));
+    const m = montar({ sessao: guardada(1), cliente: { excluir } });
+    await m.servico.atualizar();
+    expect(m.servico.estado()).toMatchObject({ logada: true, modo: 'conta' });
+
+    const r = await m.servico.excluir();
+    expect(r).toMatchObject({ ok: true, estado: { logada: false, modo: 'sem-conta', email: null, conta: null, aguardandoPagamento: false } });
+    expect(excluir).toHaveBeenCalledWith(sessao(1, LONGE).tokenAcesso);
+    expect(m.cofre()).toBeNull();
+    expect(m.servico.estado()).toMatchObject({ logada: false, modo: 'sem-conta' });
+    // a conta já não existe: não há "sair" para avisar o servidor
+    expect(m.cliente.chamadas.some((c) => c.startsWith('sair:'))).toBe(false);
+  });
+
+  it('avisa as telas que a conta mudou', async () => {
+    const m = montar({ sessao: guardada(1) });
+    await m.servico.atualizar();
+    m.estados.length = 0;
+    await m.servico.excluir();
+    expect(m.estados.at(-1)).toMatchObject({ logada: false, modo: 'sem-conta' });
+  });
+
+  it('se o servidor falhar, a sessão fica no cofre e a pessoa pode tentar de novo', async () => {
+    let resposta: ReturnType<typeof falha<void>> | ReturnType<typeof ok<void>> = falha({ tipo: 'rede' });
+    const m = montar({ sessao: guardada(1), cliente: { excluir: () => Promise.resolve(resposta) } });
+    const r = await m.servico.excluir();
+    expect(r).toMatchObject({ ok: false, erro: { codigo: 'rede', tentarDeNovo: true } });
+    expect(m.cofre()).not.toBeNull();
+    expect(m.servico.logada()).toBe(true);
+
+    resposta = ok(undefined);
+    expect(await m.servico.excluir()).toMatchObject({ ok: true });
+    expect(m.cofre()).toBeNull();
+  });
+
+  it('erro do servidor (503) mantém a sessão', async () => {
+    const m = montar({ sessao: guardada(1), cliente: { excluir: () => Promise.resolve(falha(http(503, 'indisponivel'))) } });
+    expect(await m.servico.excluir()).toMatchObject({ ok: false, erro: { codigo: 'indisponivel' } });
+    expect(m.servico.logada()).toBe(true);
+  });
+
+  it('sem login não há o que excluir e nada vai para a rede', async () => {
+    const m = montar();
+    expect(await m.servico.excluir()).toMatchObject({ ok: false, erro: { codigo: 'nao-logada' } });
+    expect(m.cliente.chamadas).toEqual([]);
+  });
+
+  it('com a sessão vencida de vez, termina deslogada e a conta não é tocada', async () => {
+    const excluir = vi.fn(() => Promise.resolve(falha<void>(http(401, 'nao_autenticado'))));
+    const m = montar({
+      sessao: guardada(1),
+      cliente: { excluir, renovar: () => Promise.resolve(falha(http(401, 'nao_autenticado'))) },
+    });
+    const r = await m.servico.excluir();
+    expect(r).toMatchObject({ ok: false, erro: { codigo: 'nao-logada' } });
+    expect(m.cofre()).toBeNull();
+  });
+
+  it('renova o token antes se ele está para vencer', async () => {
+    const excluir = vi.fn(() => Promise.resolve(ok(undefined)));
+    const m = montar({
+      sessao: guardada(1, '2026-12-12T11:00:00.000Z'),
+      cliente: { renovar: () => Promise.resolve(ok(sessao(2, LONGE))), excluir },
+    });
+    await m.servico.excluir();
+    expect(excluir).toHaveBeenCalledWith(sessao(2, LONGE).tokenAcesso);
+  });
+});
+
 describe('ServicoConta: conta e uso', () => {
   it('atualizar lê o plano e o uso; falha deixa os números marcados como velhos', async () => {
     let resposta: ReturnType<typeof ok<ReturnType<typeof conta>>> | ReturnType<typeof falha<ReturnType<typeof conta>>> = ok(conta({ plano: 'pro' }));

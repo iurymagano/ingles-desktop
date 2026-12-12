@@ -45,6 +45,7 @@ export const CANAL = {
   contaAssinar: 'conta:assinar',
   contaGerenciar: 'conta:gerenciar',
   contaCancelar: 'conta:cancelar',
+  contaExcluir: 'conta:excluir',
   contaMudou: 'conta:mudou',
   atualizacaoObter: 'atualizacao:obter',
   atualizacaoExecutar: 'atualizacao:executar',

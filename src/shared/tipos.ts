@@ -303,6 +303,8 @@ export interface ApiIngles {
     gerenciar(): Promise<ResultadoConta>;
     /** Cancela no fim do período; `aviso` diz até quando o acesso continua. */
     cancelar(): Promise<ResultadoConta<{ estado: EstadoConta; aviso: string }>>;
+    /** Apaga a conta no servidor e tira a sessão deste computador. Sem volta: a tela confirma antes. */
+    excluir(): Promise<ResultadoConta<{ estado: EstadoConta }>>;
     aoMudar(cb: (e: EstadoConta) => void): () => void;
   };
   atualizacao: {

@@ -63,6 +63,7 @@ export function clienteFalso(parcial: Partial<ClienteServidorLike> = {}): Client
     checkout: padrao('checkout', ok('https://checkout.stripe.com/c/pay/cs_teste')),
     portal: padrao('portal', ok('https://billing.stripe.com/p/session/teste')),
     cancelar: padrao('cancelar', ok(assinatura())),
+    excluir: padrao('excluir', ok(undefined)),
   };
   return Object.assign({ ...base, ...parcial }, { chamadas });
 }
