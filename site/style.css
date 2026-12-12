@@ -51,6 +51,9 @@ p { max-width: 38em; }
 .nota { font-size: 0.9375rem; color: var(--tinta-suave); line-height: 1.5; }
 
 /* ---------- Botões e links ---------- */
+main :is(p, li, dd) a:not(.botao) { color: var(--tinta); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+main :is(p, li, dd) a:not(.botao):hover { text-decoration-color: var(--laranja); }
+
 .botao {
   display: inline-flex; align-items: center; justify-content: center;
   min-height: 52px; padding: 0 24px; white-space: nowrap;
@@ -196,6 +199,58 @@ details p { padding-bottom: 24px; max-width: 36em; }
 .final { padding-block: clamp(72px, 11vw, 140px); }
 .final__miolo { display: grid; gap: 32px; }
 .final h2 { font-size: clamp(2.25rem, 5.6vw, 4.5rem); letter-spacing: -0.04em; line-height: 0.98; max-width: 13em; }
+
+/* ---------- Primeira vez no Mac ---------- */
+.mac { padding-block: clamp(56px, 8vw, 104px); background: var(--papel-escuro); }
+.mac__miolo { display: grid; gap: 40px; }
+@media (min-width: 960px) { .mac__miolo { grid-template-columns: 4fr 8fr; gap: 64px; } }
+.mac__corpo > * + * { margin-top: 20px; }
+.passos { counter-reset: passo; display: grid; gap: 22px; max-width: 38em; }
+.passos li { counter-increment: passo; position: relative; padding-left: 56px; }
+.passos li::before {
+  content: counter(passo); position: absolute; left: 0; top: -2px;
+  display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%;
+  background: var(--tinta); color: var(--sobre-tinta); font-weight: 800; font-size: 1.125rem; line-height: 1;
+}
+.passos b { font-weight: 700; }
+.mac .nota { color: var(--tinta); }
+
+/* ---------- Texto de planos: dica e esclarecimentos ---------- */
+.plano__dica { font-size: 0.9375rem; line-height: 1.4; color: var(--tinta-suave); margin-top: -6px; }
+.plano--pro .plano__dica { color: var(--sobre-tinta-suave); }
+.planos__regra { margin-top: 28px; color: var(--tinta-suave); font-size: 1rem; max-width: 46em; }
+
+/* ---------- Termos e privacidade ---------- */
+.topo__voltar { margin-left: auto; padding: 10px 12px; color: var(--tinta); text-decoration: none; font-weight: 600; font-size: 1rem; border-radius: 10px; white-space: nowrap; }
+.topo__voltar:hover { background: var(--papel-escuro); }
+.documento { width: min(46rem, 100%); padding-block: 32px clamp(64px, 9vw, 112px); }
+.documento h1 { font-size: clamp(2.25rem, 6vw, 3.5rem); letter-spacing: -0.04em; max-width: none; }
+.documento__data { margin-top: 14px; color: var(--tinta-suave); font-size: 1rem; }
+.documento .intro { margin-top: 28px; }
+.documento h2 { font-size: 1.625rem; line-height: 1.15; letter-spacing: -0.025em; margin-top: 52px; }
+.documento h2 + * { margin-top: 14px; }
+.documento p + p, .documento p + ul, .documento ul + p, .documento ul + ul { margin-top: 14px; }
+.documento ul { display: grid; gap: 10px; max-width: 38em; }
+.documento li { position: relative; padding-left: 24px; }
+.documento li::before { content: ""; position: absolute; left: 4px; top: 0.66em; width: 9px; height: 9px; border-radius: 50%; background: var(--laranja); }
+.documento__resumo { margin-top: 32px; padding: 24px 26px; background: var(--papel-claro); border-radius: var(--raio); }
+.documento__resumo h2 { margin-top: 0; font-size: 1.25rem; }
+.documento__indice { margin-top: 36px; }
+.documento__indice ul { display: flex; flex-wrap: wrap; gap: 6px 10px; max-width: none; }
+.documento__indice li { padding-left: 0; }
+.documento__indice li::before { content: none; }
+.documento__indice a { display: inline-block; padding: 8px 12px; background: var(--papel-claro); border-radius: 10px; text-decoration: none; font-size: 0.9375rem; font-weight: 600; }
+.documento__indice a:hover { background: var(--papel-escuro); }
+.documento dl { display: grid; gap: 16px; max-width: 38em; }
+.documento p + dl, .documento dl + p { margin-top: 18px; }
+.documento dt { font-weight: 800; letter-spacing: -0.01em; }
+.todo { background: var(--laranja-fundo); color: var(--tinta); padding: 1px 6px; border-radius: 6px; font-weight: 700; }
+
+/* ---------- Rodapé: links dos documentos ---------- */
+.rodape__links { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.rodape__links a { color: var(--sobre-tinta); text-underline-offset: 3px; padding-block: 8px; }
+.rodape__links a:hover { color: var(--laranja); }
+.rodape :focus-visible { outline-color: var(--laranja); }
 
 /* ---------- Rodapé ---------- */
 .rodape { background: var(--tinta); color: var(--sobre-tinta-suave); padding-block: 36px; font-size: 1rem; }
