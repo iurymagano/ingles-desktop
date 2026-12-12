@@ -20,18 +20,13 @@ function textoDoDisco(dir: string): string {
     .join('\n');
 }
 
-test('sem chave do Claude: erro amigável leva às Preferências, onde a chave fica só como "configurada"', async () => {
-  // Sem INGLES_TUTOR=falso e sem chave: o tutor real recusa antes de qualquer rede.
+test('sem chave e sem conta: o chat convida a entrar e leva às Preferências, onde a chave fica só como "configurada"', async () => {
+  // Sem INGLES_TUTOR=falso e sem chave: o chat não deixa escrever e oferece entrar ou usar a chave própria.
   const s = await abrirApp({ INGLES_TUTOR: '' });
   try {
-    const caixa = s.chat.getByLabel('Frase para traduzir e explicar');
-    await caixa.fill('nice to meet you');
-    await caixa.press('Enter');
-
-    const alerta = s.chat.getByRole('alert');
-    await expect(alerta).toContainText('Falta a chave da API do Claude');
-    await expect(alerta.getByRole('button', { name: 'Tentar de novo' })).toHaveCount(0);
-    await alerta.getByRole('button', { name: 'Abrir Preferências' }).click();
+    await expect(s.chat.getByRole('heading', { name: 'Entre para usar o tutor.' })).toBeVisible();
+    await expect(s.chat.getByLabel('Frase para traduzir e explicar')).toBeDisabled();
+    await s.chat.getByRole('button', { name: 'Usar minha chave da Anthropic' }).click();
 
     const prefs = await paginaDe(s.app, '/prefs/');
     const campo = prefs.getByLabel('Chave da API do Claude');
@@ -84,8 +79,7 @@ test('a chave salva passa pelo cofre: o valor não aparece solto em nenhum arqui
   // O cofre falso só põe um prefixo; o que importa é que o valor não aparece "solto" em nenhum JSON.
   const s = await abrirApp({ INGLES_TUTOR: '' });
   try {
-    await s.chat.getByRole('button', { name: /Nice to meet you/ }).click();
-    await s.chat.getByRole('button', { name: 'Abrir Preferências' }).click();
+    await s.chat.getByRole('button', { name: 'Usar minha chave da Anthropic' }).click();
     const prefs = await paginaDe(s.app, '/prefs/');
     await prefs.getByLabel('Chave da API do Claude').fill(CHAVE_DE_TESTE);
     await prefs.getByRole('button', { name: 'Salvar' }).first().click();

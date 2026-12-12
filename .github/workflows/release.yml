@@ -1,0 +1,164 @@
+# Release: ao empurrar uma tag `v*` (ex.: v1.0.0), monta o app para Mac (arm64 e Intel), Windows e Linux e
+# sobe os arquivos num RASCUNHO de release no GitHub. Nada fica público sozinho: o Iury confere e publica à mão.
+#
+# Antes da primeira release (Settings > Secrets and variables > Actions):
+#   - variável  INGLES_SERVIDOR_URL  endereço https do servidor da conta (obrigatória; vai para dentro do app)
+#   - segredos do Mac, TODOS ou nenhum (CSC_LINK, CSC_KEY_PASSWORD, APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD,
+#     APPLE_TEAM_ID): com os cinco, o Mac sai assinado e notarizado; sem eles sai sem assinatura, que é o
+#     caminho normal hoje (o site explica o "Abrir mesmo assim").
+# Passo a passo completo no README ("Publicar uma versão").
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+# O GITHUB_TOKEN só precisa criar a release e subir os arquivos.
+permissions:
+  contents: write
+
+# Duas tags não se atropelam, e uma release em andamento não é cancelada por outra.
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  # Cria o rascunho uma vez só, antes dos jobs de build: sem isso os quatro jobs corriam para criar a mesma
+  # release e podiam gerar rascunhos duplicados.
+  rascunho:
+    name: Rascunho da release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Criar o rascunho (ou reaproveitar o que já existe)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          existente=$(gh api "repos/$REPO/releases" --paginate | jq -r --arg tag "$TAG" '.[] | select(.tag_name == $tag) | .draft' | head -n 1)
+          if [ "$existente" = "true" ]; then
+            echo "Já existe um rascunho para $TAG: os arquivos entram nele."
+          elif [ -n "$existente" ]; then
+            echo "::error::A versão $TAG já está publicada. Apague a release publicada (ou use outra tag) antes de repetir."
+            exit 1
+          else
+            gh release create "$TAG" --repo "$REPO" --draft --verify-tag --title "Inglês Desktop ${TAG#v}" --generate-notes
+          fi
+
+  montar:
+    name: ${{ matrix.nome }}
+    needs: rascunho
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nome: Mac (Apple Silicon)
+            os: macos-latest
+            plataforma: mac
+            args: --mac --arm64
+          # O sharp (usado pelo transformers.js) só instala o binário da arquitetura da máquina: o pacote Intel
+          # precisa ser montado numa máquina Intel de verdade, por isso um runner próprio.
+          - nome: Mac (Intel)
+            os: macos-15-intel
+            plataforma: mac
+            args: --mac --x64
+          - nome: Windows
+            os: windows-latest
+            plataforma: windows
+            args: --win --x64
+          # Só AppImage: é o formato que o atualizador automático entende. O .deb continua em `npm run dist`.
+          - nome: Linux
+            os: ubuntu-latest
+            plataforma: linux
+            args: --linux AppImage --x64
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Conferir a tag e o endereço do servidor
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+          SERVIDOR: ${{ vars.INGLES_SERVIDOR_URL }}
+        run: |
+          versao=$(node -p "require('./package.json').version")
+          if [ "$TAG" != "v$versao" ]; then
+            echo "::error::A tag é $TAG, mas o package.json está na versão $versao. Ajuste um dos dois e crie a tag de novo."
+            exit 1
+          fi
+          case "$SERVIDOR" in
+            https://*) ;;
+            *)
+              echo "::error::Defina a variável INGLES_SERVIDOR_URL do repositório com o endereço https do servidor da conta. Sem ela o app sairia apontando para um endereço de exemplo."
+              exit 1
+              ;;
+          esac
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Build do app
+        env:
+          INGLES_SERVIDOR_URL_BUILD: ${{ vars.INGLES_SERVIDOR_URL }}
+        run: npm run build
+
+      # Mac: assina e notariza só quando os cinco segredos existem. Este passo só olha se estão preenchidos;
+      # não imprime nem repassa nenhum valor.
+      - name: Mac, decidir se assina
+        id: assinatura
+        if: matrix.plataforma == 'mac'
+        shell: bash
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -n "$CSC_LINK" ] && [ -n "$CSC_KEY_PASSWORD" ] && [ -n "$APPLE_ID" ] && [ -n "$APPLE_APP_SPECIFIC_PASSWORD" ] && [ -n "$APPLE_TEAM_ID" ]; then
+            echo "assinar=true" >> "$GITHUB_OUTPUT"
+            echo "Mac com assinatura e notarização da Apple."
+          else
+            echo "assinar=false" >> "$GITHUB_OUTPUT"
+            echo "Mac sem assinatura da Apple (sem os segredos)."
+          fi
+
+      - name: Mac, empacotar e publicar com assinatura
+        if: matrix.plataforma == 'mac' && steps.assinatura.outputs.assinar == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: npx electron-builder ${{ matrix.args }} --publish always
+
+      # Sem os segredos o electron-builder não recebe nenhum deles e pula a assinatura de propósito.
+      - name: Mac, empacotar e publicar sem assinatura
+        if: matrix.plataforma == 'mac' && steps.assinatura.outputs.assinar != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx electron-builder ${{ matrix.args }} -c.mac.identity=null --publish always
+
+      - name: Empacotar e publicar
+        if: matrix.plataforma != 'mac'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx electron-builder ${{ matrix.args }} --publish always
+
+      # Fumaça: abre o app empacotado em modo oculto e confere que sobe, desenha o chat, carrega os módulos
+      # nativos e se fecha sozinho (scripts/fumaca.cjs). Se ficar vermelho, NÃO publique o rascunho.
+      - name: Fumaça do app empacotado
+        if: matrix.plataforma != 'linux'
+        shell: bash
+        run: node scripts/fumaca.cjs release
+
+      - name: Fumaça do app empacotado (Linux, tela virtual)
+        if: matrix.plataforma == 'linux'
+        run: xvfb-run -a node scripts/fumaca.cjs release

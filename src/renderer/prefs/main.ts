@@ -1,5 +1,6 @@
 import '../comum/base.css';
 import './prefs.css';
+import '../comum/conta.css';
 import {
   PAUSA_TODAS_MAX,
   PAUSA_TODAS_MIN,
@@ -11,11 +12,14 @@ import {
   textoVelocidade,
 } from '../../shared/vozes';
 import { aceleradorDoTeclado, rotuloDoAtalho, textoDoEstadoAtalho } from '../../shared/atalho';
+import { TEXTO_BLOCO_CHAVE, TEXTO_BLOCO_CHAVE_DICA } from '../../shared/conta-textos';
 import { rotuloMotor } from '../../shared/rotulos';
-import type { CampoSegredo, ConfigPublica, OrigemChave, PreferenciaVoz } from '../../shared/tipos';
+import type { CampoSegredo, ConfigPublica, OrigemChave, PreferenciaVoz, SecaoPrefs } from '../../shared/tipos';
 import { api } from '../comum/api';
+import { conta } from '../comum/conta-store';
 import { h } from '../comum/dom';
 import { icone } from '../comum/icones';
+import { criarAreaConta } from './area-conta';
 
 type Atualizador = (c: ConfigPublica) => void;
 const atualizadores: Atualizador[] = [];
@@ -124,7 +128,8 @@ function campoSegredo(opcoes: {
   );
 }
 
-function montar(raiz: HTMLElement): void {
+/** Monta a página. Devolve o que leva a pessoa a uma seção (quando o chat manda abrir direto na chave). */
+function montar(raiz: HTMLElement): (secao: SecaoPrefs) => void {
   // ---- aviso quando não há cofre de senhas (Linux sem keyring) ----
   const semCofre = h(
     'div',
@@ -144,6 +149,8 @@ function montar(raiz: HTMLElement): void {
   atualizadores.push((c) => {
     semCofre.hidden = c.criptoDisponivel;
   });
+
+  const areaConta = criarAreaConta();
 
   // ---- Claude ----
   const modelo = h('input', {
@@ -172,13 +179,13 @@ function montar(raiz: HTMLElement): void {
   });
 
   const blocoClaude = secao(
-    'Tutor (Claude)',
+    TEXTO_BLOCO_CHAVE,
     campoSegredo({
       campo: 'claude',
       rotulo: 'Chave da API do Claude',
       placeholder: 'Cole a chave aqui',
       estado: (c) => c.chaveClaude === 'configurada',
-      dica: 'A chave fica criptografada no cofre do sistema e nunca volta para esta tela.',
+      dica: TEXTO_BLOCO_CHAVE_DICA,
       origem: (c) => c.chaveClaudeOrigem,
       avisoDoAmbiente: 'A variável ANTHROPIC_API_KEY tem prioridade sobre uma chave salva aqui. Para usar a das Preferências, tire a variável do ambiente e reabra o app.',
     }),
@@ -395,6 +402,7 @@ function montar(raiz: HTMLElement): void {
   raiz.append(
     h('header', { class: 'topo' }, h('h1', null, 'Preferências')),
     semCofre,
+    areaConta.el,
     blocoClaude,
     blocoVoz,
     blocoAtalho,
@@ -402,18 +410,28 @@ function montar(raiz: HTMLElement): void {
     blocoPalavras,
     blocoAparencia,
   );
+
+  return (qual) => {
+    if (qual !== 'chave') return;
+    blocoClaude.scrollIntoView({ block: 'start' });
+    document.getElementById('seg-claude')?.focus();
+  };
 }
 
 async function iniciar(): Promise<void> {
   const raiz = document.getElementById('app');
   if (!raiz) return;
-  montar(raiz);
+  void conta.iniciar().catch(() => undefined);
+  const irParaSecao = montar(raiz);
   const aplicar = (c: ConfigPublica) => {
     document.documentElement.dataset.plataforma = c.plataforma;
     for (const a of atualizadores) a(c);
   };
   api.config.aoMudar(aplicar);
   aplicar(await api.config.obter());
+  api.estado.aoIrParaSecaoPrefs(irParaSecao);
+  const pedida = await api.estado.secaoPrefsPendente();
+  if (pedida) irParaSecao(pedida);
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') window.close();
   });

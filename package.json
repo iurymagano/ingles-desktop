@@ -18,8 +18,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:e2e": "npm run build && playwright test",
-    "pack": "npm run build && electron-builder --mac --dir",
-    "dist": "npm run build && electron-builder",
+    "pack": "npm run build && electron-builder --mac --dir -c.mac.identity=null --publish never",
+    "dist": "npm run build && electron-builder -c.mac.identity=null --publish never",
     "servidor:local": "npm --prefix servidor run local",
     "servidor:test": "npm --prefix servidor run test"
   },
@@ -27,6 +27,7 @@
     "@anthropic-ai/sdk": "^1.17.0",
     "@huggingface/transformers": "^3.8.1",
     "dotenv": "^18.0.10",
+    "electron-updater": "^6.8.11",
     "kokoro-js": "^1.2.1",
     "zod": "^4.6.7"
   },

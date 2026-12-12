@@ -1,4 +1,8 @@
-# Empacotamento (electron-builder). Sem assinatura de código: é um app pessoal, instalado à mão.
+# Empacotamento (electron-builder).
+# Assinatura no Mac: só quando os segredos da Apple existem (CSC_LINK, CSC_KEY_PASSWORD, APPLE_ID,
+# APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID). Sem eles o pacote sai sem assinatura, que é o caminho
+# normal hoje: o workflow de release e os scripts `pack`/`dist` passam `-c.mac.identity=null`, e o
+# macOS pede o "Abrir mesmo assim" na primeira abertura (explicado no site).
 appId: app.ingles-desktop
 # Nome do pacote em ASCII: no macOS, um app empacotado com "ê" no nome (e nos Helpers) fecha na
 # largada com SIGTRAP (testado com o Electron 45). O nome com acento aparece como nome de exibição.
@@ -43,7 +47,13 @@ afterPack: scripts/depois-de-empacotar.cjs
 mac:
   category: public.app-category.education
   icon: build/icon.png
-  identity: null
+  # Runtime reforçado + permissões que o Electron e o onnxruntime precisam (build/entitlements.mac.plist).
+  # Só valem quando há assinatura; sem ela o electron-builder ignora.
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  # dmg para o primeiro download, zip para a atualização (o Squirrel.Mac exige os dois).
   target:
     - dmg
     - zip
@@ -74,3 +84,11 @@ linux:
   target:
     - AppImage
     - deb
+
+# Atualização automática e publicação: GitHub Releases. A versão sai como rascunho (draft); o Iury
+# confere os arquivos e publica à mão. O electron-updater só enxerga versões já publicadas.
+publish:
+  provider: github
+  owner: iurymagano
+  repo: ingles-desktop
+  releaseType: draft

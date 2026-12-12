@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  NOME PROVISÓRIO: "Inglês Desktop" (veja o comentário do topo de index.html).
+  PENDÊNCIAS: procure por "TODO" neste arquivo. Os trechos em destaque laranja precisam do nome do
+  responsável e do e-mail de contato. Não invente: preencha com os dados reais antes de divulgar o site.
+-->
+<title>Política de privacidade · Inglês Desktop</title>
+<meta name="description" content="Que dados o Inglês Desktop guarda, o que não guarda, com quem divide e como você exclui a sua conta.">
+<meta name="theme-color" content="#E6EAF0">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23111B3A'/%3E%3Crect x='12' y='7' width='8' height='18' rx='4' fill='%23E8964A'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<a class="pular" href="#conteudo">Pular para o conteúdo</a>
+
+<header class="topo">
+  <div class="miolo topo__fila">
+    <a class="marca" href="index.html" aria-label="Inglês Desktop, página inicial">
+      <span class="marca__barra" aria-hidden="true"></span>Inglês Desktop
+    </a>
+    <a class="topo__voltar" href="index.html">Voltar ao início</a>
+  </div>
+</header>
+
+<main id="conteudo" class="miolo documento">
+
+  <h1>Política de privacidade</h1>
+  <p class="documento__data">Atualizado em 12 de dezembro de 2026</p>
+  <p class="intro">Aqui está, em linguagem simples, o que o Inglês Desktop sabe sobre você, para que usa, com quem divide e como você apaga tudo. Seguimos a Lei Geral de Proteção de Dados (LGPD, Lei 13.709/2018).</p>
+
+  <div class="documento__resumo">
+    <h2>Em poucas palavras</h2>
+    <ul>
+      <li>Guardamos o seu e-mail, o seu plano e quantos pedidos você já fez ao tutor.</li>
+      <li>O texto que você manda ao tutor passa pelo nosso servidor e pela Anthropic (a IA) para virar resposta. Nós não guardamos esse texto.</li>
+      <li>A sua voz não sai do computador.</li>
+      <li>O pagamento é com a Stripe. Nós não vemos o número do seu cartão.</li>
+      <li>Você pode excluir a sua conta dentro do app, quando quiser.</li>
+    </ul>
+  </div>
+
+  <nav class="documento__indice" aria-label="Neste documento">
+    <ul>
+      <li><a href="#quem">Quem é o responsável</a></li>
+      <li><a href="#guardamos">O que guardamos</a></li>
+      <li><a href="#nao-guardamos">O que não guardamos</a></li>
+      <li><a href="#tutor">Como o tutor trata seus textos</a></li>
+      <li><a href="#compartilhamos">Com quem dividimos</a></li>
+      <li><a href="#base">Por que podemos tratar seus dados</a></li>
+      <li><a href="#prazo">Por quanto tempo</a></li>
+      <li><a href="#direitos">Seus direitos</a></li>
+      <li><a href="#seguranca">Segurança</a></li>
+      <li><a href="#site">Este site</a></li>
+      <li><a href="#mudancas">Mudanças</a></li>
+    </ul>
+  </nav>
+
+  <section aria-labelledby="quem">
+    <h2 id="quem">Quem é o responsável</h2>
+    <p>O Inglês Desktop é mantido por <mark class="todo">[TODO: nome completo (ou razão social) e CPF (ou CNPJ) de quem responde pelo app]</mark>. É quem decide como os seus dados são tratados e quem responde por eles perante você e a Autoridade Nacional de Proteção de Dados (ANPD).</p>
+    <p>Para falar sobre privacidade, escreva para <mark class="todo">[TODO: e-mail de contato para pedidos de privacidade]</mark>.</p>
+  </section>
+
+  <section aria-labelledby="guardamos">
+    <h2 id="guardamos">O que guardamos, e para quê</h2>
+    <p>Só guardamos no nosso servidor o que o app precisa para funcionar. Nada disso é vendido, e nada disso é usado para propaganda.</p>
+    <dl>
+      <div>
+        <dt>E-mail</dt>
+        <dd>Para você entrar na conta (mandamos um código de 6 dígitos para ele, sem senha) e para identificar a sua conta.</dd>
+      </div>
+      <div>
+        <dt>Plano e assinatura</dt>
+        <dd>O plano que você tem, se a cobrança é mensal ou anual, a situação da assinatura, a data da próxima cobrança ou do fim do acesso, e os códigos que a Stripe nos dá para ligar a sua conta ao pagamento.</dd>
+      </div>
+      <div>
+        <dt>Contagem de uso</dt>
+        <dd>Quantos pedidos ao tutor você fez no dia e no mês, para aplicar o limite do seu plano. Só o número, nunca o conteúdo.</dd>
+      </div>
+      <div>
+        <dt>Proteção contra abuso</dt>
+        <dd>Quando você pede um código de entrada, guardamos por até 1 hora uma marca embaralhada (um hash, que não dá para desfazer) do seu e-mail e do seu endereço de IP. Serve só para barrar quem pede códigos sem parar.</dd>
+      </div>
+    </dl>
+    <p>Os registros técnicos do servidor guardam o tipo de pedido, o horário, o plano e códigos de erro. Eles não trazem o seu texto, o seu e-mail nem chaves de acesso. No máximo, no login, aparece o código interno da conta.</p>
+  </section>
+
+  <section aria-labelledby="nao-guardamos">
+    <h2 id="nao-guardamos">O que não guardamos</h2>
+    <ul>
+      <li><b>O texto dos seus pedidos e as respostas do tutor.</b> As frases que você manda explicar, as suas falas na conversa e os textos que você manda corrigir não ficam gravados no servidor.</li>
+      <li><b>A sua voz.</b> O reconhecimento da fala e a voz em inglês rodam no seu computador. Nenhum áudio seu é enviado.</li>
+      <li><b>Os dados do cartão.</b> Quem recebe e guarda o cartão é a Stripe. O app e o nosso servidor nunca veem o número.</li>
+      <li><b>Suas palavras salvas, histórico e preferências.</b> Ficam só no seu computador.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="tutor">
+    <h2 id="tutor">Como o tutor trata seus textos</h2>
+    <p>Quando você pede para explicar, conversar ou corrigir, o app envia o texto ao nosso servidor. O servidor repassa o texto à Anthropic, a empresa de IA que escreve a resposta, e devolve a resposta ao app. Nós não gravamos o texto nem a resposta. A Anthropic trata o que recebe conforme a <a href="https://www.anthropic.com/legal/privacy" rel="noopener">política de privacidade dela</a>.</p>
+    <p>Por isso, não escreva no tutor o que você não quer que uma IA processe, como senhas, números de documentos ou dados de outras pessoas.</p>
+    <p>Se você configurar a sua própria chave da Anthropic no app, o texto vai direto do seu computador para a Anthropic, sem passar pelo nosso servidor.</p>
+  </section>
+
+  <section aria-labelledby="compartilhamos">
+    <h2 id="compartilhamos">Com quem dividimos</h2>
+    <p>Usamos quatro serviços para o app funcionar. Cada um recebe só o que precisa para a sua parte:</p>
+    <ul>
+      <li><b>Stripe</b>, que recebe o pagamento e cuida da cobrança e das faturas. <a href="https://stripe.com/br/privacy" rel="noopener">Política de privacidade da Stripe</a>.</li>
+      <li><b>Anthropic</b>, que gera as respostas do tutor a partir do texto que você manda. <a href="https://www.anthropic.com/legal/privacy" rel="noopener">Política de privacidade da Anthropic</a>.</li>
+      <li><b>Supabase</b>, que envia o código de entrada ao seu e-mail e guarda a conta e a contagem de uso. <a href="https://supabase.com/privacy" rel="noopener">Política de privacidade do Supabase</a>.</li>
+      <li><b>Vercel</b>, onde o nosso servidor roda.</li>
+    </ul>
+    <p>Alguns desses serviços tratam dados fora do Brasil, como nos Estados Unidos. Isso é necessário para o app funcionar e é permitido pela LGPD (art. 33, inciso IX). Fora esses serviços e o que a lei obrigar, não dividimos os seus dados com ninguém.</p>
+  </section>
+
+  <section aria-labelledby="base">
+    <h2 id="base">Por que podemos tratar seus dados</h2>
+    <ul>
+      <li><b>Para entregar o serviço que você pediu:</b> criar a conta, aplicar o plano e cobrar a assinatura.</li>
+      <li><b>Para cumprir a lei:</b> por exemplo, a Stripe guarda o histórico de cobranças pelo prazo que a lei fiscal exige.</li>
+      <li><b>Para proteger o serviço contra abuso</b>, que é um interesse legítimo nosso e seu.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="prazo">
+    <h2 id="prazo">Por quanto tempo</h2>
+    <p>Enquanto a sua conta existir. As marcas de proteção contra abuso somem em 1 hora.</p>
+    <p>Quando você exclui a conta, apagamos o seu e-mail, o seu plano e a contagem de uso, e a assinatura é encerrada na hora, sem reembolso automático. Se entrar de novo com o mesmo e-mail, abre uma conta nova no plano Grátis.</p>
+    <p>A Stripe continua guardando o cliente e o histórico de cobranças, porque a lei fiscal exige. Para apagar esses registros também, escreva para o contato da seção &ldquo;Quem é o responsável&rdquo; e nós pedimos à Stripe, quando a lei permitir.</p>
+  </section>
+
+  <section aria-labelledby="direitos">
+    <h2 id="direitos">Seus direitos</h2>
+    <p>A LGPD (art. 18) garante que você pode, a qualquer momento:</p>
+    <ul>
+      <li>saber se tratamos dados seus e ter acesso a eles;</li>
+      <li>corrigir dados incompletos ou errados;</li>
+      <li>pedir a eliminação dos dados que tratamos com o seu consentimento, ou dos que estão em excesso;</li>
+      <li>levar os seus dados para outro serviço (portabilidade);</li>
+      <li>saber com quem dividimos os seus dados, e o que acontece se você não quiser consentir;</li>
+      <li>retirar um consentimento que tenha dado.</li>
+    </ul>
+    <p><b>Para excluir a sua conta, não precisa escrever para ninguém:</b> abra o app, vá em Preferências, na área Conta, e toque em <b>Excluir conta</b>. O app pede uma confirmação e, depois dela, a conta é apagada.</p>
+    <p>Para os outros pedidos, escreva para <mark class="todo">[TODO: e-mail de contato para pedidos de privacidade]</mark>. Respondemos em até 15 dias. Se achar que algum direito seu não foi respeitado, você também pode reclamar à <a href="https://www.gov.br/anpd/pt-br" rel="noopener">ANPD</a>.</p>
+  </section>
+
+  <section aria-labelledby="seguranca">
+    <h2 id="seguranca">Segurança</h2>
+    <p>A conversa entre o app e o servidor usa conexão criptografada (HTTPS). Você entra por um código enviado ao seu e-mail, sem senha para vazar. No seu computador, o app guarda a sessão criptografada pelo cofre de senhas do sistema (o Keychain, no Mac). Nenhum sistema é perfeito: se algo grave acontecer com os seus dados, avisamos você e a ANPD, como manda a lei.</p>
+  </section>
+
+  <section aria-labelledby="site">
+    <h2 id="site">Este site</h2>
+    <p>Este site não usa cookies e não tem ferramenta de análise de visitas. Ele só mostra o app e os textos.</p>
+  </section>
+
+  <section aria-labelledby="mudancas">
+    <h2 id="mudancas">Mudanças</h2>
+    <p>Se mudarmos algo importante nesta política, avisamos aqui, com a nova data no topo, e no app quando a mudança afetar o que fazemos com os seus dados. Veja também os <a href="termos.html">termos de uso</a>.</p>
+  </section>
+
+</main>
+
+<footer class="rodape">
+  <div class="miolo rodape__fila">
+    <p class="marca marca--rodape"><span class="marca__barra" aria-hidden="true"></span>Inglês Desktop</p>
+    <p>Feito para quem trabalha no computador e lê inglês todo dia.</p>
+    <nav class="rodape__links" aria-label="Documentos">
+      <a href="termos.html">Termos de uso</a>
+      <a href="privacidade.html">Política de privacidade</a>
+    </nav>
+  </div>
+</footer>
+
+</body>
+</html>

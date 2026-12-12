@@ -39,8 +39,22 @@ function csp(): Plugin {
   };
 }
 
+/**
+ * Endereço do servidor da conta no app empacotado: vem de INGLES_SERVIDOR_URL_BUILD na hora do build.
+ * Sem a variável, fica o endereço provisório (a conta não funciona até alguém definir o de verdade).
+ */
+function servidorDeProducao(): string {
+  const url = process.env.INGLES_SERVIDOR_URL_BUILD?.trim();
+  if (!url) return 'https://servidor.ingles-desktop.invalid';
+  if (!/^https:\/\/[^\s/]+(\/[^\s]*)?$/.test(url)) {
+    throw new Error('INGLES_SERVIDOR_URL_BUILD precisa ser um endereço https (ex.: https://api.exemplo.com).');
+  }
+  return url;
+}
+
 export default defineConfig({
   main: {
+    define: { __SERVIDOR_URL_PRODUCAO__: JSON.stringify(servidorDeProducao()) },
     build: {
       rollupOptions: { input: { index: resolve('src/main/index.ts') } },
     },

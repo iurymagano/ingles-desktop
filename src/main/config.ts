@@ -18,8 +18,10 @@ import {
   VELOCIDADE_PADRAO,
   VOZES_KOKORO,
 } from '../shared/vozes';
+import type { Sessao } from '../shared/api-servidor';
 import { escreverJsonAtomico, lerJson } from './arquivos';
 import type { Cofre } from './cofre';
+import { EsquemaSessaoGuardada } from './conta/esquemas';
 import { MODELO_PADRAO } from './tutor/cliente';
 import { registrarSegredo } from './tutor/sanitizar';
 
@@ -42,7 +44,14 @@ const PADRAO: Omit<PreferenciasArquivo, 'atalho'> = {
   pausaTodas: PAUSA_TODAS_PADRAO,
 };
 
-type SegredosArquivo = Partial<Record<CampoSegredo, string>>; // valores em base64 do texto cifrado
+/** Sessão da conta no servidor, como fica guardada (cifrada) no segredos.json. */
+export interface SessaoGuardada extends Sessao {
+  email: string;
+}
+
+/** Campos que só o main grava (não passam pelo `salvarSegredo` da tela). */
+type CampoInterno = 'sessaoConta';
+type SegredosArquivo = Partial<Record<CampoSegredo | CampoInterno, string>>; // valores em base64 do texto cifrado
 
 export interface OpcoesConfig {
   /** Pasta de dados do app (app.getPath('userData')). */
@@ -105,20 +114,21 @@ export class ConfigMain {
     registrarSegredo(this.obterChaveClaude());
     registrarSegredo(this.obterFishChave());
     registrarSegredo(this.obterFishVoiceId());
+    this.lerSessaoConta();
   }
 
   private lerSegredos(): SegredosArquivo {
     const bruto = lerJson(this.arquivoSegredos);
     if (typeof bruto !== 'object' || bruto === null) return {};
     const saida: SegredosArquivo = {};
-    for (const campo of ['claude', 'fishChave', 'fishVoiceId'] as const) {
+    for (const campo of ['claude', 'fishChave', 'fishVoiceId', 'sessaoConta'] as const) {
       const v = (bruto as Record<string, unknown>)[campo];
       if (typeof v === 'string' && v) saida[campo] = v;
     }
     return saida;
   }
 
-  private decifrarCampo(campo: CampoSegredo): string | null {
+  private decifrarCampo(campo: CampoSegredo | CampoInterno): string | null {
     const guardado = this.segredos[campo];
     if (!guardado || !this.cofre.disponivel()) return null;
     try {
@@ -230,6 +240,48 @@ export class ConfigMain {
   removerSegredo(campo: CampoSegredo): void {
     delete this.segredos[campo];
     escreverJsonAtomico(this.arquivoSegredos, this.segredos);
+  }
+
+  // ---- sessão da conta (tokens do servidor): só o main enxerga ----
+
+  /** Lê a sessão do cofre e registra os tokens como segredo (nunca vão para log). Null sem cofre ou sem login. */
+  lerSessaoConta(): SessaoGuardada | null {
+    const texto = this.decifrarCampo('sessaoConta');
+    if (!texto) return null;
+    try {
+      const sessao = EsquemaSessaoGuardada.safeParse(JSON.parse(texto));
+      if (!sessao.success) return null;
+      registrarSegredo(sessao.data.tokenAcesso);
+      registrarSegredo(sessao.data.tokenRenovacao);
+      return sessao.data;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Guarda a sessão cifrada. false = sem cofre (ou falha ao gravar): o login vale só até fechar o app. */
+  guardarSessaoConta(sessao: SessaoGuardada): boolean {
+    registrarSegredo(sessao.tokenAcesso);
+    registrarSegredo(sessao.tokenRenovacao);
+    if (!this.cofre.disponivel()) return false;
+    try {
+      this.segredos.sessaoConta = this.cofre.cifrar(JSON.stringify(sessao)).toString('base64');
+      escreverJsonAtomico(this.arquivoSegredos, this.segredos);
+      return true;
+    } catch {
+      delete this.segredos.sessaoConta;
+      return false;
+    }
+  }
+
+  apagarSessaoConta(): void {
+    if (!this.segredos.sessaoConta) return;
+    delete this.segredos.sessaoConta;
+    try {
+      escreverJsonAtomico(this.arquivoSegredos, this.segredos);
+    } catch {
+      // Sem disco para gravar: a sessão já saiu da memória; na próxima abertura o login pode voltar, e o servidor o invalida.
+    }
   }
 
   /** Visão para a tela: só estados, nunca valores. */

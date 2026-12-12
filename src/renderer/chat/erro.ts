@@ -3,11 +3,19 @@ import type { ErroTutor } from '../../shared/tipos';
 import { api } from '../comum/api';
 import { h } from '../comum/dom';
 import { icone } from '../comum/icones';
+import { cartaoDeLimite } from './cartao-limite';
+import { navegacao } from './navegacao';
 
-/** Erro amigável do tutor, com "Abrir Preferências" e/ou "Tentar de novo" conforme o caso. */
+/**
+ * Erro amigável do tutor. Limite estourado vira o cartão de limite; "precisa entrar" leva ao painel Entrar;
+ * os demais trazem "Abrir Preferências" e/ou "Tentar de novo" conforme o caso.
+ */
 export function blocoErro(e: ErroTutor, aoTentarDeNovo: () => void): HTMLElement {
+  if (e.codigo === 'limite-atingido' && e.limite) return cartaoDeLimite(e.limite);
   const acoes: HTMLElement[] = [];
-  if (erroPedePreferencias(e.codigo)) {
+  if (e.codigo === 'precisa-entrar') {
+    acoes.push(h('button', { class: 'btn primario', type: 'button', onclick: () => navegacao.entrar() }, 'Entrar'));
+  } else if (erroPedePreferencias(e.codigo)) {
     acoes.push(h('button', { class: 'btn', type: 'button', onclick: () => void api.estado.abrirPreferencias() }, 'Abrir Preferências'));
   }
   if (e.tentarDeNovo) {

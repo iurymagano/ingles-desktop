@@ -1,13 +1,22 @@
+import { appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { config as carregarEnv } from 'dotenv';
-import { app, clipboard, globalShortcut, safeStorage, session, systemPreferences } from 'electron';
+import { app, clipboard, globalShortcut, net, safeStorage, session, shell, systemPreferences } from 'electron';
+import { autoUpdater } from 'electron-updater';
 import { CANAL } from '../shared/canais';
 import { AtalhoGlobal, criarRegistroDeTeste } from './atalho-global';
+import { type AutoUpdaterLike, Atualizador, type ModoAtualizacao, modoDaPlataforma, motivoDesligado } from './atualizar';
+import { AutoUpdaterFalso, semAtualizador } from './atualizar-falso';
 import { Bandeja } from './bandeja';
 import { cofreDeTeste, cofreDoElectron } from './cofre';
 import { ConfigMain } from './config';
+import { ClienteServidor } from './conta/cliente';
+import { SERVIDOR_PRODUCAO } from './conta/producao';
+import { ServicoConta } from './conta/servico';
+import { urlDoServidor } from './conta/url';
 import { ArmazemJanelas } from './estado-janelas';
 import { ExplicarCopiado } from './explicar';
+import { rodarFumaca } from './fumaca';
 import { ServicoFala, falaFalsaAtiva } from './fala';
 import { criarMotorWhisper } from './fala/whisper';
 import { registrarIpc } from './ipc';
@@ -16,6 +25,7 @@ import { pedirPermissaoMicrofone, permissaoConcedida } from './microfone';
 import { RepositorioPalavras } from './palavras';
 import { ServicoVoz } from './voz';
 import { criarMotorKokoro } from './voz/kokoro';
+import { tutorFalsoAtivo } from './tutor';
 import { resumoSeguroDeErro } from './tutor/sanitizar';
 
 const modoTeste = process.env.INGLES_TESTE === '1';
@@ -143,28 +153,103 @@ async function iniciar(): Promise<void> {
     aoErro: (erro) => console.error(`[app] não consegui registrar o atalho: ${resumoSeguroDeErro(erro)}`),
   });
 
+  // Conta: login por código, plano e uso no servidor. Só este processo vê os tokens (ficam no cofre).
+  // Nos testes nada abre no navegador de verdade: o endereço fica em `urlsAbertas`.
+  const urlsAbertas: string[] = [];
+  const abrirExterno = async (url: string): Promise<void> => {
+    if (modoTeste) {
+      urlsAbertas.push(url);
+      return;
+    }
+    await shell.openExternal(url);
+  };
+  const conta = new ServicoConta({
+    cliente: new ClienteServidor({ base: urlDoServidor(process.env, SERVIDOR_PRODUCAO), fetch: (url, init) => net.fetch(url, init) }),
+    armazem: {
+      ler: () => config.lerSessaoConta(),
+      guardar: (sessao) => config.guardarSessaoConta(sessao),
+      apagar: () => config.apagarSessaoConta(),
+    },
+    // O tutor falso dos testes faz o papel de uma chave própria: o chat não pede login para quem testa sem servidor.
+    temChavePropria: () => config.obterChaveClaude() !== null || tutorFalsoAtivo(),
+    abrirExterno,
+    permitirUrlLocal: modoTeste || !app.isPackaged,
+    aoMudar: (estado) => janelas.enviarParaTodas(CANAL.contaMudou, estado),
+  });
+  // Voltar ao app depois de pagar no navegador: relê a conta para mostrar o plano novo.
+  app.on('browser-window-focus', () => void conta.aoVoltarFoco());
+
+  // Atualização do app. Nos testes entra um atualizador falso (o e2e dispara os eventos); fora de condições de
+  // atualizar (desenvolvimento, Linux fora do AppImage) fica desligada.
+  const atualizadorFalso = modoTeste ? new AutoUpdaterFalso() : null;
+  const modoPedido = process.env.INGLES_ATUALIZAR_MODO;
+  const modoAtualizacao: ModoAtualizacao =
+    modoTeste && (modoPedido === 'completo' || modoPedido === 'so-avisar') ? modoPedido : modoDaPlataforma(process.platform);
+  const motivoSemAtualizar = motivoDesligado({
+    empacotado: app.isPackaged,
+    teste: modoTeste,
+    oculto: modoOculto,
+    plataforma: process.platform,
+    appImage: process.env.APPIMAGE,
+  });
+  const atualizador: Atualizador = new Atualizador({
+    updater: atualizadorFalso ?? (motivoSemAtualizar ? semAtualizador : (autoUpdater as unknown as AutoUpdaterLike)),
+    modo: modoAtualizacao,
+    abrirExterno,
+    aoMudar: (estado) => {
+      bandeja.definirAtualizacao(estado.rotulo ? { rotulo: estado.rotulo, acao: () => atualizador.executar() } : null);
+      janelas.enviarParaTodas(CANAL.atualizacaoMudou, estado);
+    },
+  });
+  if (atualizadorFalso || !motivoSemAtualizar) atualizador.iniciar();
+  else console.error(`[atualizar] desligado: ${motivoSemAtualizar}`);
+
   registrarIpc({
     janelas,
     config,
     palavras,
     voz,
     fala,
+    conta,
+    atualizacao: { estado: () => atualizador.estado(), executar: () => atualizador.executar() },
     microfone: () => pedirPermissaoMicrofone({ plataforma: process.platform, sistema: systemPreferences, falsa: falaFalsaAtiva() }),
     atalho: { definir: (texto) => atalhoGlobal.definir(texto), pegarPendente: () => explicar.pegarPendente() },
   });
 
   bandeja.criar();
+  conta.iniciar();
   atalhoGlobal.iniciar(config.atalho);
 
   app.dock?.hide();
   janelas.iniciar();
   setTimeout(() => voz.preaquecer(), 1500);
 
+  // Só no teste de fumaça do pacote (CI de release): confere o chat e os módulos nativos e fecha o app sozinho.
+  if (modoTeste && process.env.INGLES_FUMACA === '1') {
+    void rodarFumaca({
+      pagina: () => {
+        const contents = janelas.janelaChat?.webContents;
+        return contents ? { executar: (codigo) => contents.executeJavaScript(codigo), carregando: () => contents.isLoading() } : null;
+      },
+      carregarNativos: async () => {
+        // O transformers.js carrega o onnxruntime-node e o sharp assim que é importado.
+        await import('@huggingface/transformers');
+      },
+      // No Windows um app gráfico nem sempre entrega o stdout ao processo que o abriu: o arquivo é o canal garantido.
+      escrever: (linha) => {
+        process.stdout.write(`${linha}\n`);
+        if (process.env.INGLES_FUMACA_ARQUIVO) appendFileSync(process.env.INGLES_FUMACA_ARQUIVO, `${linha}\n`);
+      },
+      sair: (codigo) => app.exit(codigo),
+    });
+  }
+
   app.on('second-instance', () => janelas.abrirChat());
   // macOS: abrir o app de novo (Finder, Spotlight, Launchpad) com ele já rodando só manda 'activate'.
   // Sem ícone no Dock e com a barra de menus cheia, este é o jeito de trazer o chat de volta.
   app.on('activate', () => janelas.abrirChat());
   app.on('before-quit', () => {
+    atualizador.parar();
     janelas.prepararSaida();
     voz.parar();
     armazem.gravar();
@@ -185,6 +270,8 @@ async function iniciar(): Promise<void> {
       palavras,
       voz,
       fala,
+      conta: { servico: conta, urlsAbertas },
+      atualizacao: { atualizador, falso: atualizadorFalso },
       atalho: { controle: atalhoGlobal, registro: registroDeTeste },
     };
   }
