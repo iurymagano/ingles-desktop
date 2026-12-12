@@ -18,8 +18,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:e2e": "npm run build && playwright test",
-    "pack": "npm run build && electron-builder --mac --dir",
-    "dist": "npm run build && electron-builder"
+    "pack": "npm run build && electron-builder --mac --dir -c.mac.identity=null --publish never",
+    "dist": "npm run build && electron-builder -c.mac.identity=null --publish never"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

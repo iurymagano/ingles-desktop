@@ -46,8 +46,11 @@ empacotamento falha em vez de gerar um app sem voz.
   Helpers) derrubou o app na abertura com `SIGTRAP`; com o mesmo código e o nome ASCII abriu normal.
   Por isso `productName` é `Ingles Desktop` e o nome mostrado ao usuário é "Inglês Desktop"
   (`CFBundleDisplayName`, nome da janela e tooltip da bandeja).
-- O app não é assinado (`identity: null`), então o Gatekeeper pede confirmação na primeira abertura
-  (veja o README). Assinar e notarizar exige conta de desenvolvedor da Apple.
+- Sem os segredos da Apple o app sai sem assinatura (o release e `npm run pack`/`dist` passam
+  `-c.mac.identity=null`), então o Gatekeeper pede confirmação na primeira abertura (veja o README).
+  Assinar e notarizar exige conta de desenvolvedor da Apple; com ela, o `electron-builder.yml` já traz o
+  runtime reforçado e `build/entitlements.mac.plist` (JIT, memória executável, bibliotecas nativas e microfone).
+  Sem assinatura, o app não se atualiza sozinho no Mac: só avisa e leva ao download.
 - `asar extract` falha no app empacotado porque o hook remove arquivos que o cabeçalho ainda lista.
   Não afeta a execução (o app roda e a suíte e2e passa).
 - Os ícones da bandeja ficam fora do `asar` (`extraResources`), porque o `Tray` lê pelo caminho do
@@ -94,5 +97,5 @@ O teste **real** do Whisper (`tests/unit/whisper-real.test.ts`) é opcional e s�
    se atrapalha o `AltGr`; no Linux Wayland, ver se o aviso aparece nas Preferências.
 7. Clicar no microfone, conferir o pedido de permissão, falar uma frase e ver a comparação; no Linux,
    com PulseAudio e com PipeWire.
-8. No macOS, empacotar com assinatura (ou ao menos com os entitlements de áudio) e abrir o microfone
-   no app instalado: o pacote atual não foi regerado depois do treino de pronúncia.
+8. No macOS, assinado (com os entitlements de `build/entitlements.mac.plist`), abrir o microfone no app
+   instalado. Sem assinatura (sem runtime reforçado) o entitlement não é exigido; conferir se o macOS pergunta pelo microfone.

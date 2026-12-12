@@ -56,6 +56,9 @@ INGLES_TUTOR=falso INGLES_VOZ=falsa INGLES_FALA=falsa npm run dev
 | `INGLES_MODELOS` | Pasta do modelo do Kokoro (em vez da pasta de dados do app). |
 | `INGLES_MODELOS_FALA` | Pasta do modelo do Whisper (em vez da pasta de dados do app). |
 | `INGLES_TESTE=1` e `INGLES_TESTE_OCULTO=1` | Só nos testes: ganchos de teste e janelas invisíveis (veja "Testes invisíveis"). |
+| `INGLES_SERVIDOR_URL` | Servidor da conta em desenvolvimento (ex.: `http://localhost:8787`). `http` só vale para `localhost`. No app empacotado vale o endereço embutido no build. |
+| `INGLES_SERVIDOR_URL_BUILD` | Só na hora do `npm run build`: endereço https do servidor que fica embutido no app. Sem ela vale um endereço de exemplo e a conta não funciona. |
+| `INGLES_ATUALIZAR_MODO` | Só nos testes: força o atualizador em `completo` (baixa e reinicia) ou `so-avisar` (só mostra "Baixar versão X"). |
 
 Em desenvolvimento, as variáveis podem ficar num arquivo `.env` na raiz (copie o `.env.example`).
 Esse arquivo é ignorado pelo git e **nunca** é lido pelo app empacotado.
@@ -161,8 +164,9 @@ Permissões e detalhes por sistema em [docs/plataformas.md](docs/plataformas.md)
 | `npm run lint` | ESLint |
 | `npm test` | Testes unitários (vitest) |
 | `npm run test:e2e` | Build + testes de ponta a ponta com Playwright (abre o app de verdade, **sem aparecer na tela**: veja "Testes invisíveis") |
-| `npm run pack` | Gera o app do macOS numa pasta, em `release/` |
-| `npm run dist` | Gera os instaladores do sistema em que você está (dmg/zip, nsis, AppImage/deb) |
+| `npm run pack` | Gera o app do macOS numa pasta, em `release/` (sem assinatura, sem publicar) |
+| `npm run dist` | Gera os instaladores do sistema em que você está (dmg/zip, nsis, AppImage/deb), sem assinatura e sem publicar |
+| `node scripts/fumaca.cjs` | Teste de fumaça: abre o app empacotado em `release/` em modo oculto e confere que sobe, carrega o chat e os módulos nativos e se fecha sozinho (no Linux sem tela: `xvfb-run -a node scripts/fumaca.cjs`) |
 | `node scripts/gerar-icones.mjs` | Regera os ícones em `resources/` e `build/` |
 
 Os testes e2e usam o tutor e a voz falsos, uma pasta de dados temporária e um cofre de mentira,
@@ -212,6 +216,50 @@ INGLES_TESTE_REAL=1 INGLES_MODELOS=<pasta com o Kokoro> npx vitest run tests/uni
 `INGLES_MODELOS_FALA` guarda o Whisper numa pasta fixa (o padrão é uma pasta temporária, para medir o
 download) e `INGLES_RELATORIO_REAL=<arquivo.json>` grava os tempos e a nota.
 
+## Conta, planos e atualização
+
+- **Conta:** quem não usa a própria chave da Anthropic entra com o e-mail (código de 6 dígitos) e o tutor passa
+  pelo servidor da conta (contrato em [docs/api-servidor.md](docs/api-servidor.md)). Tudo isso roda no processo
+  principal: a tela nunca fala com a rede, e os tokens ficam no cofre do sistema (`safeStorage`), fora dos logs.
+  A chave própria, se existir, vale primeiro e o tutor vai direto ao Claude.
+- **Assinar e gerenciar:** os botões abrem a página de pagamento (Stripe) no navegador. Só abre `https`
+  (em desenvolvimento e nos testes, também `http` em `localhost`). Cancelar mantém o acesso até o fim do período pago.
+- **Atualização automática** (`src/main/atualizar.ts`, electron-updater lendo os GitHub Releases), desligada em
+  desenvolvimento, nos testes e no Linux fora do AppImage; confere ao abrir e a cada 6 horas:
+  - **Windows e Linux (AppImage):** baixa sozinho e mostra "Reiniciar para atualizar (vX)".
+  - **Mac sem assinatura:** só avisa. Mostra "Baixar versão X" na bandeja e no chat, e o clique abre
+    `https://github.com/iurymagano/ingles-desktop/releases/latest`. O Squirrel.Mac não instala atualização de app não
+    assinado. Quando o Mac passar a ser assinado, troque o modo do Mac para `completo` em `modoDaPlataforma`
+    (`src/main/atualizar.ts`) e veja a nota sobre o `latest-mac.yml` abaixo.
+
+## Publicar uma versão
+
+O workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) monta o app para Mac (Apple Silicon e
+Intel), Windows e Linux (AppImage) e sobe tudo num **rascunho** de release. Nada fica público sozinho.
+
+1. Configure uma vez (Settings > Secrets and variables > Actions): a **variável** `INGLES_SERVIDOR_URL` com o
+   endereço https do servidor da conta. Sem ela o workflow para antes de montar qualquer coisa.
+2. Ajuste a versão no `package.json` (ex.: `1.0.0`), faça commit e crie a tag igual, com `v` na frente:
+   `git tag v1.0.0 && git push origin v1.0.0`. Se a tag e o `package.json` divergirem, o workflow para.
+3. Espere os quatro jobs. Cada um termina abrindo o app empacotado em modo oculto (a "fumaça"). **Se algum ficar
+   vermelho, não publique o rascunho**: os arquivos já foram enviados, mas o app pode não abrir.
+4. Em Releases, abra o rascunho, confira os arquivos e clique em **Publish release**. O atualizador do app só enxerga
+   versões publicadas, nunca rascunhos.
+
+**Mac sem assinatura (caminho de hoje).** Sem os segredos da Apple o workflow monta o Mac sem assinatura, sem
+falhar e sem aviso. Quem baixa o dmg precisa do "Abrir mesmo assim" na primeira abertura (explicado no site).
+Para assinar e notarizar, cadastre os **cinco** segredos do repositório: `CSC_LINK` (certificado Developer ID em
+.p12, em base64), `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` e `APPLE_TEAM_ID`. Com os cinco, o
+Mac sai assinado (runtime reforçado, `build/entitlements.mac.plist`) e notarizado; com menos de cinco, sai sem assinatura.
+
+**Arm64 e Intel.** São dois jobs de Mac porque o `sharp` só instala o binário da arquitetura da máquina; o pacote
+universal não sai de um job só. Os dois sobem um `latest-mac.yml` e o último a terminar vence, então ele lista só
+uma das arquiteturas. Hoje isso não importa (o Mac só avisa que há versão nova). Ao ligar a atualização completa no
+Mac, junte os dois `latest-mac.yml` num só.
+
+**Windows.** O instalador sai sem assinatura: o SmartScreen avisa na primeira vez ("Mais informações" > "Executar
+assim mesmo").
+
 ## Estrutura
 
 ```
@@ -231,8 +279,16 @@ No macOS e no Windows o sistema também pede a sua autorização.
 
 ## Instalar
 
-O app não é assinado nem notarizado. No macOS, ao abrir pela primeira vez, clique com o botão
-direito no app e escolha **Abrir** (ou rode `xattr -dr com.apple.quarantine "Ingles Desktop.app"`).
-No Windows, o SmartScreen pede para confirmar em "Mais informações".
+O app é distribuído pelos [GitHub Releases](https://github.com/iurymagano/ingles-desktop/releases/latest).
+
+**Mac (sem assinatura da Apple).** Na primeira vez o macOS bloqueia o app. Abra o app (ele vai avisar que não pôde
+ser verificado), vá em **Ajustes do Sistema > Privacidade e Segurança**, role até **Segurança** e clique em
+**Abrir mesmo assim**; confirme com **Abrir** (e a senha, se pedir). O botão fica ali por cerca de uma hora depois da
+tentativa. Depois disso o app abre normalmente com duplo clique. No Mac as atualizações não são automáticas: o app
+avisa "Baixar versão X" e leva à página do download.
+
+**Windows.** O SmartScreen pede para confirmar em "Mais informações" > "Executar assim mesmo". Atualiza sozinho.
+
+**Linux.** Use o AppImage (`chmod +x` e execute). Atualiza sozinho.
 
 Detalhes por sistema em [docs/plataformas.md](docs/plataformas.md).

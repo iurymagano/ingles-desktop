@@ -1,3 +1,4 @@
+import { appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { config as carregarEnv } from 'dotenv';
 import { app, clipboard, globalShortcut, net, safeStorage, session, shell, systemPreferences } from 'electron';
@@ -15,6 +16,7 @@ import { ServicoConta } from './conta/servico';
 import { urlDoServidor } from './conta/url';
 import { ArmazemJanelas } from './estado-janelas';
 import { ExplicarCopiado } from './explicar';
+import { rodarFumaca } from './fumaca';
 import { ServicoFala, falaFalsaAtiva } from './fala';
 import { criarMotorWhisper } from './fala/whisper';
 import { registrarIpc } from './ipc';
@@ -219,6 +221,26 @@ async function iniciar(): Promise<void> {
   app.dock?.hide();
   janelas.iniciar();
   setTimeout(() => voz.preaquecer(), 1500);
+
+  // Só no teste de fumaça do pacote (CI de release): confere o chat e os módulos nativos e fecha o app sozinho.
+  if (modoTeste && process.env.INGLES_FUMACA === '1') {
+    void rodarFumaca({
+      pagina: () => {
+        const contents = janelas.janelaChat?.webContents;
+        return contents ? { executar: (codigo) => contents.executeJavaScript(codigo), carregando: () => contents.isLoading() } : null;
+      },
+      carregarNativos: async () => {
+        // O transformers.js carrega o onnxruntime-node e o sharp assim que é importado.
+        await import('@huggingface/transformers');
+      },
+      // No Windows um app gráfico nem sempre entrega o stdout ao processo que o abriu: o arquivo é o canal garantido.
+      escrever: (linha) => {
+        process.stdout.write(`${linha}\n`);
+        if (process.env.INGLES_FUMACA_ARQUIVO) appendFileSync(process.env.INGLES_FUMACA_ARQUIVO, `${linha}\n`);
+      },
+      sair: (codigo) => app.exit(codigo),
+    });
+  }
 
   app.on('second-instance', () => janelas.abrirChat());
   // macOS: abrir o app de novo (Finder, Spotlight, Launchpad) com ele já rodando só manda 'activate'.
