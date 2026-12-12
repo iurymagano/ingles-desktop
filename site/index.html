@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  NOME PROVISÓRIO: "Inglês Desktop".
+  Para trocar, procure por "Inglês Desktop" neste arquivo (title, description, og:title,
+  marca do cabeçalho, perguntas frequentes, rodapé) e atualize também o site/DESIGN.md.
+-->
+<title>Inglês Desktop: inglês no canto da tela, ao lado do seu trabalho</title>
+<meta name="description" content="Tutor de inglês para brasileiros que fica no canto da tela do Mac, Windows e Linux. Cole uma frase, entenda cada trecho, ouça, converse e treine a pronúncia.">
+<meta name="theme-color" content="#E6EAF0">
+<meta property="og:title" content="Inglês Desktop: inglês ao lado do seu trabalho">
+<meta property="og:description" content="Cole uma frase em inglês e entenda cada trecho, converse, revise palavras e treine a pronúncia sem sair do que você está fazendo.">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23111B3A'/%3E%3Crect x='12' y='7' width='8' height='18' rx='4' fill='%23E8964A'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add('js')</script>
+</head>
+<body>
+
+<a class="pular" href="#conteudo">Pular para o conteúdo</a>
+
+<header class="topo">
+  <div class="miolo topo__fila">
+    <a class="marca" href="#topo" aria-label="Inglês Desktop, início">
+      <span class="marca__barra" aria-hidden="true"></span>Inglês Desktop
+    </a>
+    <nav class="topo__links" aria-label="Principal">
+      <a href="#recursos">Como funciona</a>
+      <a href="#planos">Planos</a>
+      <a href="#perguntas">Perguntas</a>
+    </nav>
+    <a class="botao botao--pequeno" href="#lista">Entrar na lista de espera</a>
+  </div>
+</header>
+
+<main id="conteudo">
+
+<!-- Palco: o texto rola à esquerda; a janela do app fica parada no canto direito, como no computador. -->
+<div class="miolo palco" id="topo">
+
+  <div class="palco__texto" id="recursos">
+
+    <!-- 1. Promessa -->
+    <section class="passo passo--abre" data-passo="0" aria-labelledby="t-promessa">
+      <h1 id="t-promessa">Inglês ao lado do trabalho.</h1>
+      <p class="intro">Um tutor que mora no canto da tela. Cole a frase que você acabou de ler, entenda cada trecho, ouça e fale, sem pegar o celular e sem sair do e-mail.</p>
+
+      <form class="espera" id="lista" action="" method="post" novalidate>
+        <!-- TODO: serviço da lista de espera -->
+        <label class="espera__rotulo" for="email-1">Seu melhor e-mail</label>
+        <div class="espera__linha">
+          <input id="email-1" name="email" type="email" inputmode="email" autocomplete="email" placeholder="voce@exemplo.com.br" required>
+          <button class="botao" type="submit">Entrar na lista de espera</button>
+        </div>
+        <p class="espera__msg" role="status" aria-live="polite"></p>
+      </form>
+      <p class="baixar"><a class="link" href="https://github.com/iurymagano/ingles-desktop/releases" rel="noopener">Baixar beta para Mac</a></p>
+      <p class="nota">Grátis para começar. Testado no Mac; as versões para Windows e Linux existem, mas ainda não foram testadas.</p>
+
+      <figure class="figura">
+        <img src="img/chat-explicar.webp" width="800" height="1280" loading="lazy" decoding="async"
+             alt="Chat do app explicando a frase &quot;nice to meet you&quot;: tradução, explicação por trechos com áudio e exemplos.">
+      </figure>
+    </section>
+
+    <!-- 2. Atalho e canto da tela -->
+    <section class="passo" data-passo="0" aria-labelledby="t-atalho">
+      <h2 id="t-atalho">Copiou em qualquer app? Aperte o atalho.</h2>
+      <p>O chat abre com o que você copiou: a tradução, a explicação por trechos, exemplos naturais e o áudio em inglês da frase inteira e de cada trecho.</p>
+
+      <div class="teclas">
+        <div class="teclas__grupo">
+          <p class="teclas__rotulo">No Mac</p>
+          <p class="teclas__fila"><kbd>⌥</kbd><kbd>⌘</kbd><kbd>E</kbd></p>
+        </div>
+        <div class="teclas__grupo">
+          <p class="teclas__rotulo">No Windows e no Linux</p>
+          <p class="teclas__fila"><kbd class="larga">Ctrl</kbd><kbd class="larga">Alt</kbd><kbd>E</kbd></p>
+        </div>
+      </div>
+
+      <div class="canto">
+        <img class="canto__bolinha" src="img/bolinha.webp" width="112" height="112" loading="lazy" decoding="async" alt="Bolinha do app no canto da tela">
+        <p>O ícone fica na barra de menus ou na bandeja. O chat é translúcido, você arrasta para onde quiser e ele fica sempre no topo. Quando atrapalha, minimiza para uma bolinha no canto.</p>
+      </div>
+    </section>
+
+    <!-- 3. Corrigir -->
+    <section class="passo" data-passo="1" aria-labelledby="t-corrigir">
+      <h2 id="t-corrigir">Escreveu em inglês? Confira antes de enviar.</h2>
+      <p>No modo Corrigir você cola o seu texto e recebe a versão corrigida, com o que mudou e o porquê, pronta para copiar com um clique.</p>
+      <p class="exemplo"><s>I go to school yesterday</s><br>I went to school yesterday.</p>
+      <p class="nota">Com &ldquo;yesterday&rdquo; a ação já terminou, então use o passado.</p>
+
+      <figure class="figura">
+        <img src="img/corrigir.webp" width="800" height="1280" loading="lazy" decoding="async"
+             alt="Modo Corrigir texto: &quot;I go to school yesterday&quot; vira &quot;I went to school yesterday&quot;, com a explicação do que mudou.">
+      </figure>
+    </section>
+
+    <!-- 4. Conversa -->
+    <section class="passo" data-passo="2" aria-labelledby="t-conversa">
+      <h2 id="t-conversa">Converse sobre o seu dia de trabalho.</h2>
+      <p>Escolha um tema: livre, restaurante, trabalho ou viagem. O parceiro puxa o assunto em inglês, você responde. Se travar, pergunta em português.</p>
+
+      <div class="par">
+        <p class="par__antes"><span class="par__quem">Você escreveu</span>I am working here since two years.</p>
+        <p class="par__depois"><span class="par__quem">Mais natural</span>I&rsquo;ve been working here for two years.</p>
+      </div>
+      <p>Cada fala vem com tradução. Quando você não sabe dizer algo, o botão de ajuda mostra como falar, com áudio.</p>
+
+      <figure class="figura">
+        <img src="img/conversa.webp" width="800" height="1280" loading="lazy" decoding="async"
+             alt="Conversa sobre trabalho: o app sugere &quot;I've been working here for two years&quot; como versão mais natural e continua a conversa.">
+      </figure>
+    </section>
+
+    <!-- 5. Palavras -->
+    <section class="passo" data-passo="3" aria-labelledby="t-palavras">
+      <h2 id="t-palavras">As palavras voltam na hora de esquecer.</h2>
+      <p>O app salva as palavras e os trechos que você viu, e você salva os que quiser. Tudo fica numa lista com busca e áudio. A revisão do dia mostra cada um de novo depois de 1, 3, 7, 14 e 30 dias.</p>
+
+      <ol class="ritmo" aria-label="A palavra volta depois de 1, 3, 7, 14 e 30 dias">
+        <li style="--p: 3.3"><b>1</b></li>
+        <li style="--p: 10"><b>3</b></li>
+        <li style="--p: 23.3"><b>7</b></li>
+        <li style="--p: 46.7"><b>14</b></li>
+        <li style="--p: 100"><b>30 dias</b></li>
+      </ol>
+
+      <p>Você marca Errei, Difícil ou Sabia, e o app decide quando perguntar de novo.</p>
+
+      <figure class="figura">
+        <img src="img/revisao.webp" width="800" height="1280" loading="lazy" decoding="async"
+             alt="Revisão de palavras: o cartão &quot;I've been working here&quot; com a tradução e os botões Errei, Difícil e Sabia.">
+      </figure>
+    </section>
+
+    <!-- 6. Pronúncia -->
+    <section class="passo" data-passo="4" aria-labelledby="t-pronuncia">
+      <h2 id="t-pronuncia">Fale no microfone. Veja palavra por palavra.</h2>
+      <p>Você lê a frase em voz alta e o app compara com o inglês: mostra o que saiu certo, o que ele ouviu no lugar e uma dica de quem sabe onde o brasileiro costuma errar.</p>
+
+      <dl class="treino">
+        <div><dt>Voz em inglês natural</dt><dd>Roda no seu computador, com controle de velocidade de 0,5x a 1,25x.</dd></div>
+        <div><dt>Repetir</dt><dd>Toca a frase 3, 5 ou 10 vezes, com uma pausa depois de cada uma para você repetir em voz alta.</dd></div>
+        <div><dt>Em todo lugar</dt><dd>Microfone, repetir e áudio ficam ao lado da frase, dos trechos, dos exemplos e da fala do parceiro.</dd></div>
+      </dl>
+
+      <figure class="figura">
+        <img src="img/pronuncia.webp" width="800" height="1280" loading="lazy" decoding="async"
+             alt="Resultado da pronúncia: 4 de 6 palavras bem pronunciadas, com &quot;hear&quot; e &quot;happened&quot; marcadas e dicas em português.">
+      </figure>
+    </section>
+
+  </div>
+
+  <!-- Janela parada no canto (só no desktop). As imagens duplicam as figuras de cada seção. -->
+  <div class="palco__janela" aria-hidden="true">
+    <div class="janela">
+      <img class="ativa" data-vista="0" src="img/chat-explicar.webp" width="800" height="1280" alt="" fetchpriority="high">
+      <img data-vista="1" src="img/corrigir.webp" width="800" height="1280" alt="" loading="lazy" decoding="async">
+      <img data-vista="2" src="img/conversa.webp" width="800" height="1280" alt="" loading="lazy" decoding="async">
+      <img data-vista="3" src="img/revisao.webp" width="800" height="1280" alt="" loading="lazy" decoding="async">
+      <img data-vista="4" src="img/pronuncia.webp" width="800" height="1280" alt="" loading="lazy" decoding="async">
+    </div>
+  </div>
+
+</div>
+
+<!-- Privacidade -->
+<section class="faixa" aria-labelledby="t-privacidade">
+  <div class="miolo faixa__miolo">
+    <h2 id="t-privacidade">A sua voz não sai do computador.</h2>
+    <p>O reconhecimento da sua fala e a voz em inglês rodam na sua máquina, sem internet. O que você diz no microfone fica com você.</p>
+  </div>
+</section>
+
+<!-- Planos -->
+<section class="planos" id="planos" aria-labelledby="t-planos">
+  <div class="miolo">
+    <h2 id="t-planos">Comece grátis. Vire Pro quando quiser sem limite.</h2>
+    <p class="planos__nota">Preços de lançamento.</p>
+
+    <div class="planos__grade">
+      <article class="plano plano--gratis" aria-labelledby="p-gratis">
+        <h3 id="p-gratis">Grátis</h3>
+        <p class="plano__preco">R$&nbsp;0</p>
+        <ul>
+          <li>10 explicações por dia</li>
+          <li>Conversa limitada</li>
+        </ul>
+        <a class="botao botao--claro" href="#lista">Entrar na lista de espera</a>
+      </article>
+
+      <article class="plano plano--pro" aria-labelledby="p-pro">
+        <h3 id="p-pro">Pro</h3>
+        <p class="plano__preco">R$&nbsp;19,90<span>/mês</span></p>
+        <p class="plano__anual">ou R$&nbsp;149 por ano, o equivalente a R$&nbsp;12,42 por mês</p>
+        <ul>
+          <li>Explicações sem limite</li>
+          <li>Conversa sem limite</li>
+        </ul>
+        <a class="botao" href="#lista">Entrar na lista de espera</a>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- Perguntas -->
+<section class="perguntas" id="perguntas" aria-labelledby="t-perguntas">
+  <div class="miolo perguntas__miolo">
+    <h2 id="t-perguntas">Perguntas frequentes</h2>
+    <div class="perguntas__lista">
+      <details>
+        <summary>Minha voz e o microfone ficam no computador?</summary>
+        <p>Sim. O reconhecimento da sua fala roda no próprio computador, sem internet, e a voz em inglês também. Nenhum áudio seu vai para um servidor. As explicações e traduções são geradas com IA a partir do texto que você pede para explicar.</p>
+      </details>
+      <details>
+        <summary>Funciona no Windows e no Linux?</summary>
+        <p>O app foi feito para Mac, Windows e Linux. Até agora só foi testado no Mac, e é por ele que o beta começa. Windows e Linux entram quando passarem pelos testes.</p>
+      </details>
+      <details>
+        <summary>Posso cancelar o Pro?</summary>
+        <p>Pode, quando quiser. O Pro custa R$&nbsp;19,90 por mês ou R$&nbsp;149 por ano.</p>
+      </details>
+      <details>
+        <summary>Para quem é o Inglês Desktop?</summary>
+        <p>Para quem trabalha no computador e lê ou escreve inglês no dia a dia: e-mails, documentos, reuniões. Ele fica ao lado do que você já está fazendo, em vez de pedir que você abra outro app no celular.</p>
+      </details>
+      <details>
+        <summary>Quando posso usar?</summary>
+        <p>O beta para Mac será publicado na página de downloads. Entre na lista de espera e você é avisado quando o app abrir para mais gente.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- Chamada final -->
+<section class="final" aria-labelledby="t-final">
+  <div class="miolo final__miolo">
+    <h2 id="t-final">O inglês que você lê no trabalho vira estudo na hora.</h2>
+    <form class="espera espera--final" action="" method="post" novalidate>
+      <!-- TODO: serviço da lista de espera -->
+      <label class="espera__rotulo" for="email-2">Seu melhor e-mail</label>
+      <div class="espera__linha">
+        <input id="email-2" name="email" type="email" inputmode="email" autocomplete="email" placeholder="voce@exemplo.com.br" required>
+        <button class="botao" type="submit">Entrar na lista de espera</button>
+      </div>
+      <p class="espera__msg" role="status" aria-live="polite"></p>
+    </form>
+    <p class="baixar"><a class="link" href="https://github.com/iurymagano/ingles-desktop/releases" rel="noopener">Baixar beta para Mac</a></p>
+  </div>
+</section>
+
+</main>
+
+<footer class="rodape">
+  <div class="miolo rodape__fila">
+    <p class="marca marca--rodape"><span class="marca__barra" aria-hidden="true"></span>Inglês Desktop</p>
+    <p>Feito para quem trabalha no computador e lê inglês todo dia.</p>
+  </div>
+</footer>
+
+<script src="site.js" defer></script>
+</body>
+</html>
