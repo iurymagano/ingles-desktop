@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { type Ganchos, type Sessao, abrirApp, paginaDe } from './app';
+import { type Ganchos, type Sessao, abrirApp, esperarBolinhaVisivel, paginaDe } from './app';
 
 /**
  * Os testes não podem aparecer na tela nem roubar o foco de quem está usando o computador: o modo oculto
@@ -90,6 +90,7 @@ test('o chat abre fora da tela, sem foco, sem ficar por cima e sem ícone na ban
 test('a bolinha e as Preferências também nascem fora da tela e sem foco', async () => {
   await s.chat.getByRole('button', { name: 'Minimizar para a bolinha' }).click();
   await paginaDe(s.app, '/orbe/');
+  await esperarBolinhaVisivel(s.app);
   await s.app.evaluate(() => (globalThis as unknown as { __ingles: Ganchos }).__ingles.janelas.abrirPreferencias());
   const prefs = await paginaDe(s.app, '/prefs/');
   await prefs.waitForSelector('h1');

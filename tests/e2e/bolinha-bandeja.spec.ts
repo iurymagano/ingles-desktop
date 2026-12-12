@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { type Ganchos, type Sessao, abrirApp, ambienteDeTeste, lancamento, paginaDe } from './app';
+import { type Ganchos, type Sessao, abrirApp, ambienteDeTeste, esperarBolinhaVisivel, lancamento, paginaDe } from './app';
 
 let s: Sessao;
 test.beforeEach(async () => {
@@ -50,6 +50,8 @@ test('minimizar pelo cabeçalho: esconde o chat, mostra a bolinha no canto e vol
   await s.chat.getByRole('button', { name: 'Minimizar para a bolinha' }).click();
 
   const orbe = await paginaDe(s.app, '/orbe/');
+  // A página existe antes de a janela aparecer (ready-to-show): sem esperar, sob carga lia "invisível".
+  await esperarBolinhaVisivel(s.app);
   const ligado = await estadoDasJanelas(s);
   expect(ligado.chatVisivel).toBe(false);
   expect(ligado.orbeVisivel).toBe(true);

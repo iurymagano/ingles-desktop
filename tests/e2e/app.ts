@@ -84,6 +84,20 @@ export async function paginaDe(app: ElectronApplication, trecho: string): Promis
   throw new Error(`A janela ${trecho} não abriu a tempo.`);
 }
 
+/**
+ * Espera a bolinha aparecer de verdade. A página dela já existe antes: o main só mostra a janela no
+ * `ready-to-show`, e sob carga isso chega depois do que o teste lê (era a instabilidade de bolinha-bandeja).
+ */
+export async function esperarBolinhaVisivel(app: ElectronApplication): Promise<void> {
+  const limite = Date.now() + 15_000;
+  while (Date.now() < limite) {
+    const visivel = await app.evaluate(() => (globalThis as unknown as { __ingles: Ganchos }).__ingles.janelas.janelaOrbe?.isVisible() ?? false);
+    if (visivel) return;
+    await new Promise((ok) => setTimeout(ok, 50));
+  }
+  throw new Error('A bolinha não ficou visível a tempo.');
+}
+
 export interface Ganchos {
   janelas: Janelas;
   bandeja: Bandeja;
