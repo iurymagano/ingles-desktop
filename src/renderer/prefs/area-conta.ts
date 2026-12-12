@@ -39,7 +39,7 @@ export interface AreaConta {
 type Painel = 'nenhum' | 'planos' | 'cancelar' | 'excluir';
 type Ocupado = 'gerenciar' | 'verificar' | 'cancelar' | 'excluir' | 'sair';
 interface Aviso {
-  tom: 'falha' | 'aviso' | 'ok';
+  tom: 'falha' | 'neutro' | 'ok';
   texto: string;
 }
 
@@ -130,7 +130,7 @@ export function criarAreaConta(): AreaConta {
     desenhar();
     const e = await conta.atualizar().catch(() => null);
     const aindaPendente = e?.conta?.assinatura?.status === 'pendente';
-    terminar(aindaPendente || !e ? { tom: 'aviso', texto: TEXTO_AINDA_PENDENTE } : null);
+    terminar(aindaPendente || !e ? { tom: 'neutro', texto: TEXTO_AINDA_PENDENTE } : null);
   }
 
   async function cancelarAssinatura(): Promise<void> {
@@ -230,7 +230,7 @@ export function criarAreaConta(): AreaConta {
   function semEntrar(e: EstadoConta): Node[] {
     const soChave = e.modo === 'chave-propria';
     return presentes(
-      e.modo === 'sem-conta' && e.sessaoAcabou ? h('p', { class: 'cmsg aviso', role: 'status' }, TEXTO_SESSAO_ACABOU) : null,
+      e.modo === 'sem-conta' && e.sessaoAcabou ? h('p', { class: 'cmsg neutro', role: 'status' }, TEXTO_SESSAO_ACABOU) : null,
       h(
         'div',
         null,

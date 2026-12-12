@@ -64,7 +64,7 @@ export function criarPainelEntrar(o: OpcoesPainelEntrar): PainelEntrar {
   const erroEmail = h('p', { class: 'cmsg falha', role: 'alert', hidden: true });
   const botaoEmail = h('button', { class: 'btn primario g', type: 'submit', disabled: true }, 'Enviar código');
   const dicaEmail = h('p', { class: 'dica', hidden: true });
-  const avisoEl = o.aviso ? h('p', { class: 'cmsg aviso', role: 'status' }, o.aviso) : null;
+  const avisoEl = o.aviso ? h('p', { class: 'cmsg neutro', role: 'status' }, o.aviso) : null;
   const formEmail = h(
     'form',
     { class: 'campo', novalidate: true },

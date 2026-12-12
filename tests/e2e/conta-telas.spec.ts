@@ -322,6 +322,36 @@ test('Preferências: pagamento pendente oferece "Verificar pagamento"', async ()
   await expect(bloco.getByText('Ativa', { exact: true })).toBeVisible();
 });
 
+test('Preferências: o aviso de pagamento ainda pendente fica na página, logo abaixo do botão, sem cobrir texto', async () => {
+  await abrir();
+  await entrarPelaTela();
+  servidor.confirmarPagamento('pro', 'mensal');
+  servidor.definirStatus('pendente');
+  const prefs = await abrirPreferencias();
+  const bloco = prefs.locator('section.conta');
+  const verificar = bloco.getByRole('button', { name: 'Verificar pagamento' });
+  await verificar.click();
+  const aviso = bloco.locator('p.cmsg', { hasText: 'A Stripe ainda não confirmou. Tente de novo em instantes.' });
+  await expect(aviso).toBeVisible();
+
+  // Faz parte do fluxo da página, não é o aviso flutuante do pé da janela.
+  await expect(aviso).toHaveCSS('position', 'static');
+
+  // Fica dentro do bloco Conta, abaixo do botão e acima de "Excluir conta"; nada fica por baixo dele.
+  const caixa = await aviso.boundingBox();
+  const caixaBotao = await verificar.boundingBox();
+  const caixaBloco = await bloco.boundingBox();
+  const caixaExcluir = await bloco.getByRole('button', { name: 'Excluir conta' }).boundingBox();
+  if (!caixa || !caixaBotao || !caixaBloco || !caixaExcluir) throw new Error('sem caixa para medir');
+  expect(caixa.y).toBeGreaterThanOrEqual(caixaBotao.y + caixaBotao.height - 1);
+  expect(caixa.y + caixa.height).toBeLessThanOrEqual(caixaExcluir.y + 1);
+  expect(caixa.x).toBeGreaterThanOrEqual(caixaBloco.x);
+  expect(caixa.x + caixa.width).toBeLessThanOrEqual(caixaBloco.x + caixaBloco.width + 1);
+  const texto = prefs.getByText(/Com a sua chave o tutor fala direto/);
+  const caixaTexto = await texto.boundingBox();
+  if (caixaTexto) expect(caixa.y + caixa.height).toBeLessThanOrEqual(caixaTexto.y);
+});
+
 test('Excluir conta: pede confirmação, avisa do reembolso e deixa o app como no primeiro uso', async () => {
   await abrir();
   await entrarPelaTela();
@@ -393,8 +423,12 @@ test('sessão que o servidor não aceita mais: volta ao e-mail com o aviso', asy
   await perguntar();
   await expect(s.chat.getByRole('heading', { name: 'Entre com seu e-mail.' })).toBeVisible({ timeout: 15_000 });
   await expect(s.chat.getByText('Sua sessão acabou. Entre de novo.')).toBeVisible();
+  // O aviso é uma linha da página, não o aviso flutuante do pé da janela.
+  await expect(s.chat.locator('p.cmsg', { hasText: 'Sua sessão acabou. Entre de novo.' })).toHaveCSS('position', 'static');
   const prefs = await abrirPreferencias();
-  await expect(prefs.locator('section.conta').getByText('Sua sessão acabou. Entre de novo.')).toBeVisible();
+  const naPrefs = prefs.locator('section.conta').getByText('Sua sessão acabou. Entre de novo.');
+  await expect(naPrefs).toBeVisible();
+  await expect(naPrefs).toHaveCSS('position', 'static');
 });
 
 // ---------- aviso de versão ----------

@@ -168,7 +168,9 @@
 .cmsg.ok {
   color: var(--ok);
 }
-.cmsg.aviso {
+/* Não chamar de `.aviso`: esse nome é o do aviso flutuante do pé da janela (base.css, position: fixed) e a mensagem sairia
+   do lugar, por cima do texto da página. */
+.cmsg.neutro {
   color: var(--ink-2);
 }
 
