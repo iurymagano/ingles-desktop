@@ -55,6 +55,22 @@ const api: ApiIngles = {
     removerSegredo: (campo) => ipcRenderer.invoke(CANAL.configRemoverSegredo, campo),
     aoMudar: (cb) => assinar(CANAL.configMudou, cb),
   },
+  conta: {
+    obter: () => ipcRenderer.invoke(CANAL.contaObter),
+    atualizar: () => ipcRenderer.invoke(CANAL.contaAtualizar),
+    pedirCodigo: (email) => ipcRenderer.invoke(CANAL.contaPedirCodigo, email),
+    entrar: (email, codigo) => ipcRenderer.invoke(CANAL.contaEntrar, email, codigo),
+    sair: () => ipcRenderer.invoke(CANAL.contaSair),
+    assinar: (plano, ciclo) => ipcRenderer.invoke(CANAL.contaAssinar, plano, ciclo),
+    gerenciar: () => ipcRenderer.invoke(CANAL.contaGerenciar),
+    cancelar: () => ipcRenderer.invoke(CANAL.contaCancelar),
+    aoMudar: (cb) => assinar(CANAL.contaMudou, cb),
+  },
+  atualizacao: {
+    obter: () => ipcRenderer.invoke(CANAL.atualizacaoObter),
+    executar: () => ipcRenderer.invoke(CANAL.atualizacaoExecutar),
+    aoMudar: (cb) => assinar(CANAL.atualizacaoMudou, cb),
+  },
   copiar: (texto) => ipcRenderer.invoke(CANAL.copiar, texto),
   orbe: {
     clicar: () => ipcRenderer.send(CANAL.orbeClicar),

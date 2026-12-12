@@ -18,6 +18,7 @@ export class Bandeja {
   private tray: Tray | null = null;
   private atalho: string | null = null;
   private imagem: Electron.NativeImage | null = null;
+  private atualizacao: { rotulo: string; acao: () => void } | null = null;
 
   constructor(
     private readonly janelas: Janelas,
@@ -30,6 +31,12 @@ export class Bandeja {
   /** Atalho global que foi registrado (para mostrar no menu). */
   definirAtalho(acelerador: string | null): void {
     this.atalho = acelerador;
+    this.atualizar();
+  }
+
+  /** Item "Reiniciar para atualizar (vX)" ou "Baixar versão X" no alto do menu; null tira o item. */
+  definirAtualizacao(item: { rotulo: string; acao: () => void } | null): void {
+    this.atualizacao = item;
     this.atualizar();
   }
 
@@ -73,7 +80,11 @@ export class Bandeja {
 
   private modelo(): MenuItemConstructorOptions[] {
     const cmd = process.platform === 'darwin' ? 'Command' : 'Control';
+    const aviso: MenuItemConstructorOptions[] = this.atualizacao
+      ? [{ label: this.atualizacao.rotulo, click: () => this.atualizacao?.acao() }, { type: 'separator' }]
+      : [];
     return [
+      ...aviso,
       {
         label: 'Abrir chat',
         ...(this.atalho ? { accelerator: this.atalho } : {}),

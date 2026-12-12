@@ -4,6 +4,9 @@ const PADROES: Array<[RegExp, string]> = [
   [/sk-ant-[A-Za-z0-9_-]{6,}/g, 'sk-ant-***'],
   [/\bsk-[A-Za-z0-9_-]{16,}/g, 'sk-***'],
   [/(Bearer\s+)[A-Za-z0-9._~+/=-]{6,}/gi, '$1***'],
+  // token de sessão da conta (JWT) e campos com nome de token
+  [/\beyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]*/g, 'jwt-***'],
+  [/((?:access_?token|refresh_?token|token(?:Acesso|Renovacao))["']?\s*[:=]\s*["']?)[^\s"',}&]{6,}/gi, '$1***'],
   [/((?:x-api-key|authorization|api[_-]?key)["']?\s*[:=]\s*["']?)[^\s"',}]{4,}/gi, '$1***'],
   [/((?:ANTHROPIC_API_KEY|FISH_API_KEY|FISH_VOICE_ID)\s*=\s*)\S+/g, '$1***'],
   // tokens longos soltos (hex/base64/uuid sem hífens) que sobrarem

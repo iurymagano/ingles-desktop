@@ -37,6 +37,19 @@ export const CANAL = {
   configRemoverSegredo: 'config:remover-segredo',
   configMudou: 'config:mudou',
 
+  contaObter: 'conta:obter',
+  contaAtualizar: 'conta:atualizar',
+  contaPedirCodigo: 'conta:pedir-codigo',
+  contaEntrar: 'conta:entrar',
+  contaSair: 'conta:sair',
+  contaAssinar: 'conta:assinar',
+  contaGerenciar: 'conta:gerenciar',
+  contaCancelar: 'conta:cancelar',
+  contaMudou: 'conta:mudou',
+  atualizacaoObter: 'atualizacao:obter',
+  atualizacaoExecutar: 'atualizacao:executar',
+  atualizacaoMudou: 'atualizacao:mudou',
+
   copiar: 'copiar:texto',
 
   orbeClicar: 'orbe:clicar',

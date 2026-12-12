@@ -7,6 +7,12 @@ export const ERRO_SEM_CHAVE: ErroTutor = {
   tentarDeNovo: false,
 };
 
+export const ERRO_PRECISA_ENTRAR: ErroTutor = {
+  codigo: 'precisa-entrar',
+  mensagem: 'Entre na sua conta para usar o tutor. O plano Grátis não custa nada.',
+  tentarDeNovo: false,
+};
+
 export const ERRO_ENTRADA: ErroTutor = {
   codigo: 'entrada-invalida',
   mensagem: 'Escreva uma frase de até 500 caracteres para eu explicar.',

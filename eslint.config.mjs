@@ -6,6 +6,11 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
+    // O script do site roda no navegador, fora do Electron.
+    files: ['site/**/*.js'],
+    languageOptions: { globals: { document: 'readonly', window: 'readonly', IntersectionObserver: 'readonly' } },
+  },
+  {
     rules: {
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
       '@typescript-eslint/consistent-type-imports': 'error',

@@ -3,7 +3,10 @@
 /** Mesmos valores de `process.platform`, sem depender dos tipos do Node (o renderer não os tem). */
 export type Plataforma = 'darwin' | 'win32' | 'linux' | (string & {});
 
+import type { Ciclo, PlanoPago } from './api-servidor';
+import type { EstadoAtualizacao } from './atualizacao';
 import type { EstadoAtalho, ResultadoAtalho } from './atalho';
+import type { EstadoConta, LimiteAtingido, ResultadoConta } from './conta';
 
 export type IdiomaEntrada = 'en' | 'pt';
 
@@ -41,6 +44,10 @@ export type CodigoErro =
   | 'recusa'
   | 'entrada-invalida'
   | 'resposta-invalida'
+  /** Sem chave própria e sem conta: a pessoa precisa entrar. */
+  | 'precisa-entrar'
+  /** O plano da conta chegou ao limite de pedidos (detalhe em `limite`). */
+  | 'limite-atingido'
   | 'desconhecido';
 
 export interface ErroTutor {
@@ -48,6 +55,10 @@ export interface ErroTutor {
   /** Texto amigável em pt-BR, pronto para a tela. Nunca contém segredo. */
   mensagem: string;
   tentarDeNovo: boolean;
+  /** Só em 'limite-atingido': plano, tipo (dia ou mês) e uso, para a tela mostrar e oferecer o Assinar. */
+  limite?: LimiteAtingido | undefined;
+  /** Só quando o servidor mandou esperar (muitos pedidos seguidos): segundos até tentar de novo. */
+  esperarSegundos?: number | undefined;
 }
 
 export type Resultado<T> = { ok: true; resposta: T } | { ok: false; erro: ErroTutor };
@@ -276,6 +287,29 @@ export interface ApiIngles {
     salvarSegredo(campo: CampoSegredo, valor: string): Promise<ResultadoSegredo>;
     removerSegredo(campo: CampoSegredo): Promise<ConfigPublica>;
     aoMudar(cb: (c: ConfigPublica) => void): () => void;
+  };
+  conta: {
+    /** Estado da conta agora, sem falar com o servidor. */
+    obter(): Promise<EstadoConta>;
+    /** Lê plano e uso no servidor e devolve o estado novo. */
+    atualizar(): Promise<EstadoConta>;
+    /** Pede o código de 6 dígitos por e-mail. */
+    pedirCodigo(email: string): Promise<ResultadoConta>;
+    entrar(email: string, codigo: string): Promise<ResultadoConta<{ estado: EstadoConta }>>;
+    sair(): Promise<EstadoConta>;
+    /** Pede a página de pagamento e abre no navegador. O app só avisa que abriu. */
+    assinar(plano: PlanoPago, ciclo: Ciclo): Promise<ResultadoConta>;
+    /** Abre o portal da assinatura (cartão, faturas, mudar de plano) no navegador. */
+    gerenciar(): Promise<ResultadoConta>;
+    /** Cancela no fim do período; `aviso` diz até quando o acesso continua. */
+    cancelar(): Promise<ResultadoConta<{ estado: EstadoConta; aviso: string }>>;
+    aoMudar(cb: (e: EstadoConta) => void): () => void;
+  };
+  atualizacao: {
+    obter(): Promise<EstadoAtualizacao>;
+    /** Baixar a versão nova (Mac: abre a página no navegador) ou reiniciar para instalar. */
+    executar(): Promise<void>;
+    aoMudar(cb: (e: EstadoAtualizacao) => void): () => void;
   };
   /** Copia um texto para a área de transferência (feito no processo principal). */
   copiar(texto: string): Promise<void>;

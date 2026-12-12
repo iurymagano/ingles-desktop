@@ -32,7 +32,7 @@ export function textoEtiquetaVoz(status: StatusVoz | null, motor: MotorVoz | nul
 
 /** Códigos de erro que levam a pessoa às Preferências em vez de "tentar de novo". */
 export function erroPedePreferencias(codigo: CodigoErro): boolean {
-  return codigo === 'sem-chave' || codigo === 'chave-invalida';
+  return codigo === 'sem-chave' || codigo === 'chave-invalida' || codigo === 'precisa-entrar';
 }
 
 /** "6 dez." ou "6 dez. 2025", conforme o ano. */

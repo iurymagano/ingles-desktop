@@ -3,8 +3,10 @@ import { z } from 'zod';
 import { CANAL } from '../shared/canais';
 import { MAX_AMOSTRAS_FALA } from '../shared/audio-pcm';
 import type { ResultadoAtalho } from '../shared/atalho';
+import type { EstadoAtualizacao } from '../shared/atualizacao';
 import type { ConfigPublica, PermissaoMicrofone, ResultadoSegredo, Trecho } from '../shared/tipos';
 import type { ConfigMain } from './config';
+import type { ServicoConta } from './conta/servico';
 import type { ServicoFala } from './fala';
 import type { Janelas } from './janelas';
 import type { RepositorioPalavras } from './palavras';
@@ -39,6 +41,10 @@ const PreferenciasSchema = z
   .strict();
 /** Áudio do microfone: PCM float mono a 16 kHz, dentro do limite de duração. */
 const AmostrasSchema = z.custom<Float32Array>((v) => v instanceof Float32Array && v.length > 0 && v.length <= MAX_AMOSTRAS_FALA, 'áudio inválido');
+const EmailSchema = z.string().max(254);
+const CodigoSchema = z.string().max(20);
+const PlanoPagoSchema = z.enum(['pro', 'fluente']);
+const CicloSchema = z.enum(['mensal', 'anual']);
 const CampoSchema = z.enum(['claude', 'fishChave', 'fishVoiceId']);
 const MotorSchema = z.enum(['kokoro', 'fish', 'sistema', 'say', 'spd-say', 'espeak-ng', 'powershell', 'falsa']);
 
@@ -48,6 +54,8 @@ interface Deps {
   palavras: RepositorioPalavras;
   voz: ServicoVoz;
   fala: ServicoFala;
+  conta: ServicoConta;
+  atualizacao: { estado(): EstadoAtualizacao; executar(): void };
   /** Pede ao sistema a permissão do microfone (só ao clicar no botão). */
   microfone(): Promise<PermissaoMicrofone>;
   atalho: {
@@ -57,7 +65,7 @@ interface Deps {
 }
 
 /** Registra todos os canais IPC. O renderer nunca recebe segredo: só estados. */
-export function registrarIpc({ janelas, config, palavras, voz, fala, microfone, atalho }: Deps): void {
+export function registrarIpc({ janelas, config, palavras, voz, fala, conta, atualizacao, microfone, atalho }: Deps): void {
   /** Só aceita mensagens vindas das nossas próprias janelas. */
   const nossa = (e: IpcMainEvent | IpcMainInvokeEvent): boolean =>
     [janelas.janelaChat, janelas.janelaOrbe, janelas.janelaPrefs].some((w) => w?.webContents.id === e.sender.id);
@@ -72,6 +80,8 @@ export function registrarIpc({ janelas, config, palavras, voz, fala, microfone, 
   const avisarConfig = (): ConfigPublica => {
     const publica = config.publica();
     janelas.enviarParaTodas(CANAL.configMudou, publica);
+    // Chave própria entrando ou saindo muda quem atende o tutor (o `modo` da conta).
+    conta.notificar();
     return publica;
   };
 
@@ -95,20 +105,34 @@ export function registrarIpc({ janelas, config, palavras, voz, fala, microfone, 
   };
 
   tratar(CANAL.tutorPerguntar, async (texto: unknown) => {
-    const r = await perguntar(Texto.parse(texto), config);
+    const r = await perguntar(Texto.parse(texto), config, process.env, conta);
     if (r.ok) guardarTrechos(r.resposta.frase_en, r.resposta.trechos);
     return r;
   });
   tratar(CANAL.tutorConversar, async (pedido: unknown) => {
     const dado = PedidoConversaSchema.parse(pedido);
-    const r = await conversar(dado, config);
+    const r = await conversar(dado, config, process.env, conta);
     // A origem da palavra é o que a pessoa escreveu ("como eu digo...?"), que é o que ela vai reconhecer.
     if (r.ok && r.resposta.ajuda) guardarTrechos(dado.mensagem.trim() || r.resposta.ajuda.frase_en, r.resposta.ajuda.trechos);
     return r;
   });
-  tratar(CANAL.tutorCorrigir, (texto: unknown) => corrigir(TextoLongo.parse(texto), config));
+  tratar(CANAL.tutorCorrigir, (texto: unknown) => corrigir(TextoLongo.parse(texto), config, process.env, conta));
   tratar(CANAL.copiar, (texto: unknown) => {
     clipboard.writeText(TextoLongo.parse(texto));
+  });
+
+  tratar(CANAL.contaObter, () => conta.estado());
+  tratar(CANAL.contaAtualizar, () => conta.atualizar());
+  tratar(CANAL.contaPedirCodigo, (email: unknown) => conta.pedirCodigo(EmailSchema.parse(email)));
+  tratar(CANAL.contaEntrar, (email: unknown, codigo: unknown) => conta.entrar(EmailSchema.parse(email), CodigoSchema.parse(codigo)));
+  tratar(CANAL.contaSair, () => conta.sair());
+  tratar(CANAL.contaAssinar, (plano: unknown, ciclo: unknown) => conta.assinar(PlanoPagoSchema.parse(plano), CicloSchema.parse(ciclo)));
+  tratar(CANAL.contaGerenciar, () => conta.gerenciar());
+  tratar(CANAL.contaCancelar, () => conta.cancelar());
+
+  tratar(CANAL.atualizacaoObter, () => atualizacao.estado());
+  tratar(CANAL.atualizacaoExecutar, () => {
+    atualizacao.executar();
   });
 
   tratar(CANAL.palavrasListar, () => palavras.listar());
