@@ -9,6 +9,11 @@ export interface Config {
   /** Base pública do servidor, sem barra no fim. Usada nas páginas de retorno do pagamento. */
   urlPublica: string;
   modelos: ModelosIa;
+  /**
+   * true só atrás da Vercel, que põe o IP de quem chamou em `x-vercel-forwarded-for` e `x-real-ip`. Em qualquer outro
+   * lugar esses cabeçalhos vêm do cliente (que pode forjá-los), então o IP vem da conexão.
+   */
+  confiarEmCabecalhosDeIp: boolean;
 }
 
 export interface ConfigProducao extends Config {
@@ -65,6 +70,7 @@ export function lerConfigProducao(env: Record<string, string | undefined>): Conf
     modo: 'producao',
     urlPublica: semBarraFinal(v('URL_PUBLICA')),
     modelos: modelosDoAmbiente(env),
+    confiarEmCabecalhosDeIp: env.VERCEL === '1',
     anthropicApiKey: v('ANTHROPIC_API_KEY'),
     supabaseUrl: v('SUPABASE_URL'),
     supabaseServiceRoleKey: v('SUPABASE_SERVICE_ROLE_KEY'),

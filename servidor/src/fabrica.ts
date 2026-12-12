@@ -23,13 +23,20 @@ export interface OpcoesLocais {
   /** Troca o tutor falso (os testes usam para conferir o modelo escolhido ou provocar falhas). */
   tutor?: Tutor;
   env?: Record<string, string | undefined>;
+  /** Os testes ligam para simular a Vercel (cabeçalhos de IP confiáveis). No modo local fica desligado. */
+  confiarEmCabecalhosDeIp?: boolean;
 }
 
 /** Tudo em memória, sem conta em nenhum serviço: modo local e testes. Código de login fixo: 000000. */
 export function criarDependenciasLocais(opcoes: OpcoesLocais) {
   const agora = opcoes.agora ?? (() => new Date());
   const urlPublica = semBarraFinal(opcoes.urlPublica);
-  const config: Config = { modo: 'local', urlPublica, modelos: modelosDoAmbiente(opcoes.env ?? {}) };
+  const config: Config = {
+    modo: 'local',
+    urlPublica,
+    modelos: modelosDoAmbiente(opcoes.env ?? {}),
+    confiarEmCabecalhosDeIp: opcoes.confiarEmCabecalhosDeIp ?? false,
+  };
   const banco = new BancoMemoria();
   const auth = new AuthMemoria(agora);
   const { cobranca, stripe } = criarCobrancaLocal(urlPublica, agora);

@@ -43,14 +43,15 @@ type AppHttp = Pick<Hono, 'request'>;
 export function chamar(app: AppHttp, metodo: string, caminho: string, opcoes: { corpo?: unknown; token?: string; ip?: string; cabecalhos?: Record<string, string>; corpoCru?: string } = {}) {
   const cabecalhos: Record<string, string> = { ...opcoes.cabecalhos };
   if (opcoes.token) cabecalhos.authorization = `Bearer ${opcoes.token}`;
-  if (opcoes.ip) cabecalhos['x-forwarded-for'] = opcoes.ip;
   let body: string | undefined;
   if (opcoes.corpoCru !== undefined) body = opcoes.corpoCru;
   else if (opcoes.corpo !== undefined) {
     body = JSON.stringify(opcoes.corpo);
     cabecalhos['content-type'] = 'application/json';
   }
-  return app.request(caminho, { method: metodo, headers: cabecalhos, ...(body !== undefined ? { body } : {}) });
+  // `ip` é o endereço da CONEXÃO (o que o Node vê no socket); IP em cabeçalho vai em `cabecalhos`.
+  const conexao = opcoes.ip ? { incoming: { socket: { remoteAddress: opcoes.ip } } } : undefined;
+  return app.request(caminho, { method: metodo, headers: cabecalhos, ...(body !== undefined ? { body } : {}) }, conexao);
 }
 
 export async function json<T = unknown>(r: Response): Promise<T> {

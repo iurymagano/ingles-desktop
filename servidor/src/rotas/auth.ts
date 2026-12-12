@@ -11,7 +11,7 @@ export function rotasAuth(app: Hono<Ambiente>, deps: Dependencias): void {
     const email = normalizarEmail((await lerJson(c)).email);
     if (!email) throw new ErroApi('entrada_invalida', MENSAGENS.emailInvalido);
 
-    const ip = obterIp(c);
+    const ip = obterIp(c, deps);
     const chaves = [hashChave(deps, 'email', email), ...(ip ? [hashChave(deps, 'ip', ip)] : [])];
     const tentativa = await deps.banco.registrarTentativaCodigo(chaves, deps.agora(), LIMITE_CODIGO);
     if (!tentativa.permitido) {

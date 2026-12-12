@@ -56,6 +56,31 @@ describe('pedido de código de login: 1 por minuto e 5 por hora, por e-mail e po
     expect((await pedir(t, 'tres@exemplo.com', '203.0.113.8')).status).toBe(200);
   });
 
+  it('fora da Vercel, cabeçalhos de IP forjados são ignorados: vale o IP da conexão', async () => {
+    const t = montar();
+    const forjado = (email: string, cabecalho: string, valor: string) =>
+      chamar(t.app, 'POST', '/v1/auth/codigo', { corpo: { email }, ip: '203.0.113.7', cabecalhos: { [cabecalho]: valor } });
+    expect((await forjado('um@exemplo.com', 'x-vercel-forwarded-for', '198.51.100.1')).status).toBe(200);
+    // Mesma conexão, cabeçalhos "novos" a cada pedido: o limite por IP segue valendo.
+    expect((await forjado('dois@exemplo.com', 'x-vercel-forwarded-for', '198.51.100.2')).status).toBe(429);
+    expect((await forjado('tres@exemplo.com', 'x-real-ip', '198.51.100.3')).status).toBe(429);
+    expect((await forjado('quatro@exemplo.com', 'x-forwarded-for', '198.51.100.4')).status).toBe(429);
+  });
+
+  it('na Vercel, vale o cabeçalho que ela põe (x-vercel-forwarded-for ou x-real-ip), não o da conexão', async () => {
+    const t = montar({ confiarEmCabecalhosDeIp: true });
+    const pedirCom = (email: string, cabecalhos: Record<string, string>) =>
+      chamar(t.app, 'POST', '/v1/auth/codigo', { corpo: { email }, ip: '10.0.0.1', cabecalhos });
+    expect((await pedirCom('um@exemplo.com', { 'x-vercel-forwarded-for': '203.0.113.7, 10.0.0.1' })).status).toBe(200);
+    // Outro cliente atrás do mesmo proxy (mesma conexão 10.0.0.1): não é barrado.
+    expect((await pedirCom('dois@exemplo.com', { 'x-vercel-forwarded-for': '203.0.113.8' })).status).toBe(200);
+    expect((await pedirCom('tres@exemplo.com', { 'x-real-ip': '203.0.113.9' })).status).toBe(200);
+    // O mesmo cliente, de novo, com outro e-mail: barrado pelo IP.
+    expect((await pedirCom('quatro@exemplo.com', { 'x-vercel-forwarded-for': '203.0.113.7' })).status).toBe(429);
+    // x-forwarded-for não entra na conta, nem na Vercel.
+    expect((await pedirCom('cinco@exemplo.com', { 'x-forwarded-for': '203.0.113.7' })).status).toBe(200);
+  });
+
   it('o banco só guarda hashes de e-mail e IP, nunca os valores', async () => {
     const t = montar();
     await pedir(t, 'secreto@exemplo.com', '203.0.113.7');

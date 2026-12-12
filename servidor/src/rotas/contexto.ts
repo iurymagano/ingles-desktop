@@ -34,14 +34,16 @@ export function normalizarEmail(valor: unknown): string | null {
 }
 
 /**
- * IP de quem chamou. Atrás da Vercel os cabeçalhos abaixo são postos por ela (e não pelo cliente);
- * fora dela, cai no endereço da conexão. Sem nenhum, null (só o e-mail entra no limite).
+ * IP de quem chamou. Só atrás da Vercel (config.confiarEmCabecalhosDeIp) vale o que ela põe em `x-vercel-forwarded-for`
+ * ou `x-real-ip`; em qualquer outro lugar o cliente forjaria o cabeçalho e escaparia do limite por IP, então vale o
+ * endereço da conexão. Sem nenhum, null (só o e-mail entra no limite).
  */
-export function obterIp(c: Context): string | null {
-  const direto = c.req.header('x-vercel-forwarded-for') ?? c.req.header('x-real-ip');
-  if (direto) return direto.split(',')[0]?.trim() || null;
-  const encaminhado = c.req.header('x-forwarded-for');
-  if (encaminhado) return encaminhado.split(',')[0]?.trim() || null;
+export function obterIp(c: Context, deps: Dependencias): string | null {
+  if (deps.config.confiarEmCabecalhosDeIp) {
+    const direto = c.req.header('x-vercel-forwarded-for') ?? c.req.header('x-real-ip');
+    const primeiro = direto?.split(',')[0]?.trim();
+    if (primeiro) return primeiro;
+  }
   try {
     return getConnInfo(c).remote.address ?? null;
   } catch {

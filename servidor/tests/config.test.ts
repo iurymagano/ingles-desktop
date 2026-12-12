@@ -24,6 +24,12 @@ describe('config de produção', () => {
     });
   });
 
+  it('só confia nos cabeçalhos de IP quando roda na Vercel (VERCEL=1)', () => {
+    expect(lerConfigProducao(ENV).confiarEmCabecalhosDeIp).toBe(false);
+    expect(lerConfigProducao({ ...ENV, VERCEL: '1' }).confiarEmCabecalhosDeIp).toBe(true);
+    expect(lerConfigProducao({ ...ENV, VERCEL: '0' }).confiarEmCabecalhosDeIp).toBe(false);
+  });
+
   it('sem ANTIABUSO_SEGREDO, não sobe: o erro cita só o NOME da variável', () => {
     const { ANTIABUSO_SEGREDO: _fora, ...semSegredo } = ENV;
     const erro = (() => {
