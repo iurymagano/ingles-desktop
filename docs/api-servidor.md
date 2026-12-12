@@ -104,4 +104,4 @@ Os nomes ficam em `servidor/.env.example`, sem valores:
 - `ANTIABUSO_SEGREDO` (chave do hash de e-mail e IP nos limites anti-abuso; um valor só dela, gerado por você)
 - `URL_PUBLICA` (base do servidor, usada nas URLs de retorno)
 
-No app, a variável `INGLES_SERVIDOR_URL` troca o endereço do servidor; por padrão ele usa o de produção, definido no build.
+No app, a variável `INGLES_SERVIDOR_URL` troca o endereço do servidor só em desenvolvimento e no modo de teste (`INGLES_TESTE=1`); o app instalado sempre usa o endereço de produção, definido no build.

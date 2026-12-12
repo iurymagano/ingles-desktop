@@ -164,7 +164,7 @@ async function iniciar(): Promise<void> {
     await shell.openExternal(url);
   };
   const conta = new ServicoConta({
-    cliente: new ClienteServidor({ base: urlDoServidor(process.env, SERVIDOR_PRODUCAO), fetch: (url, init) => net.fetch(url, init) }),
+    cliente: new ClienteServidor({ base: urlDoServidor(process.env, SERVIDOR_PRODUCAO, app.isPackaged), fetch: (url, init) => net.fetch(url, init) }),
     armazem: {
       ler: () => config.lerSessaoConta(),
       guardar: (sessao) => config.guardarSessaoConta(sessao),

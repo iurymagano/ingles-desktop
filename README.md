@@ -56,7 +56,7 @@ INGLES_TUTOR=falso INGLES_VOZ=falsa INGLES_FALA=falsa npm run dev
 | `INGLES_MODELOS` | Pasta do modelo do Kokoro (em vez da pasta de dados do app). |
 | `INGLES_MODELOS_FALA` | Pasta do modelo do Whisper (em vez da pasta de dados do app). |
 | `INGLES_TESTE=1` e `INGLES_TESTE_OCULTO=1` | Só nos testes: ganchos de teste e janelas invisíveis (veja "Testes invisíveis"). |
-| `INGLES_SERVIDOR_URL` | Servidor da conta em desenvolvimento (ex.: `http://localhost:8787`). `http` só vale para `localhost`. No app empacotado vale o endereço embutido no build. |
+| `INGLES_SERVIDOR_URL` | Servidor da conta em desenvolvimento (ex.: `http://localhost:8787`). `http` só vale para `localhost`. Só vale em desenvolvimento e com `INGLES_TESTE=1`: o app instalado ignora a variável e usa o endereço embutido no build. |
 | `INGLES_SERVIDOR_URL_BUILD` | Só na hora do `npm run build`: endereço https do servidor que fica embutido no app. Sem ela vale um endereço de exemplo e a conta não funciona. |
 | `INGLES_ATUALIZAR_MODO` | Só nos testes: força o atualizador em `completo` (baixa e reinicia) ou `so-avisar` (só mostra "Baixar a versão X"). |
 
