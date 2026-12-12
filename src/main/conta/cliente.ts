@@ -120,13 +120,6 @@ interface Rota {
   readonly autenticada: boolean;
 }
 
-/**
- * Excluir a conta: DELETE /v1/conta -> { excluida: true }. O servidor (feat/servidor) cria a rota como
- * `ROTAS.excluirConta` no contrato; até as duas branches se juntarem o app usa esta cópia.
- * TODO: trocar por `ROTAS.excluirConta` quando o contrato tiver a rota.
- */
-export const ROTA_EXCLUIR_CONTA: Rota = { metodo: 'DELETE', caminho: '/v1/conta', autenticada: true };
-
 export class ClienteServidor implements ClienteServidorLike {
   private readonly timeoutMs: number;
   private readonly timeoutTutorMs: number;
@@ -232,7 +225,7 @@ export class ClienteServidor implements ClienteServidorLike {
   }
 
   async excluir(tokenAcesso: string): Promise<Retorno<void>> {
-    const r = await this.chamar(ROTA_EXCLUIR_CONTA, EsquemaRespostaExcluir, { token: tokenAcesso });
+    const r = await this.chamar(ROTAS.excluirConta, EsquemaRespostaExcluir, { token: tokenAcesso });
     return r.ok ? { ok: true, valor: undefined } : r;
   }
 }
