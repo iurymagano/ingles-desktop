@@ -20,7 +20,7 @@ function textoDoDisco(dir: string): string {
     .join('\n');
 }
 
-test('sem chave do Claude: erro amigável leva às Preferências, onde a chave fica só como "configurada"', async () => {
+test('sem chave e sem conta: o pedido de entrar leva às Preferências, onde a chave fica só como "configurada"', async () => {
   // Sem INGLES_TUTOR=falso e sem chave: o tutor real recusa antes de qualquer rede.
   const s = await abrirApp({ INGLES_TUTOR: '' });
   try {
@@ -29,7 +29,7 @@ test('sem chave do Claude: erro amigável leva às Preferências, onde a chave f
     await caixa.press('Enter');
 
     const alerta = s.chat.getByRole('alert');
-    await expect(alerta).toContainText('Falta a chave da API do Claude');
+    await expect(alerta).toContainText('Entre na sua conta para usar o tutor');
     await expect(alerta.getByRole('button', { name: 'Tentar de novo' })).toHaveCount(0);
     await alerta.getByRole('button', { name: 'Abrir Preferências' }).click();
 

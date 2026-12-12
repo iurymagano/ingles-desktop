@@ -3,7 +3,10 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { type ElectronApplication, type Page, _electron as electron } from '@playwright/test';
 import type { Bandeja } from '../../src/main/bandeja';
+import type { Atualizador } from '../../src/main/atualizar';
+import type { AutoUpdaterFalso } from '../../src/main/atualizar-falso';
 import type { ConfigMain } from '../../src/main/config';
+import type { ServicoConta } from '../../src/main/conta/servico';
 import type { Janelas } from '../../src/main/janelas';
 
 export const RAIZ = resolve(__dirname, '../..');
@@ -41,6 +44,9 @@ export function ambienteDeTeste(dados: string, extra: Env = {}): Env {
     INGLES_VOZ: 'falsa',
     INGLES_COFRE: 'falso',
     INGLES_USERDATA: dados,
+    // Servidor e atualização: nada do ambiente de quem roda os testes decide para onde o app fala.
+    INGLES_SERVIDOR_URL: '',
+    INGLES_ATUALIZAR_MODO: '',
     // Nada do ambiente de quem roda os testes pode vazar para dentro do app.
     ANTHROPIC_API_KEY: '',
     AI_MODEL: '',
@@ -82,6 +88,8 @@ export interface Ganchos {
   janelas: Janelas;
   bandeja: Bandeja;
   config: ConfigMain;
+  conta: { servico: ServicoConta; urlsAbertas: string[] };
+  atualizacao: { atualizador: Atualizador; falso: AutoUpdaterFalso };
 }
 
 export function lerJsonDe(dir: string, arquivo: string): unknown {
