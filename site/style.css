@@ -65,9 +65,6 @@ p { max-width: 38em; }
 .botao--pequeno { min-height: 44px; padding: 0 18px; font-size: 1rem; }
 .botao--claro { background: var(--tinta); color: var(--sobre-tinta); }
 .botao--claro:hover { background: #1E2B58; }
-.link { color: var(--tinta); font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
-.link:hover { text-decoration-color: var(--laranja); }
-.baixar { padding-block: 6px; }
 
 /* ---------- Topo ---------- */
 .topo { padding-block: 18px; }
@@ -106,21 +103,9 @@ p { max-width: 38em; }
   to { opacity: 1; transform: none; }
 }
 
-/* ---------- Formulário da lista de espera ---------- */
-.espera { max-width: 34rem; }
-.espera__rotulo { display: block; font-weight: 700; font-size: 1rem; margin-bottom: 8px; }
-.espera__linha { display: flex; gap: 10px; flex-wrap: wrap; }
-.espera input {
-  flex: 1 1 14rem; min-width: 0; min-height: 52px; padding: 0 16px;
-  font: 400 1rem/1.2 var(--fonte); color: var(--tinta);
-  background: var(--papel-claro); border: 2px solid transparent; border-radius: var(--raio);
-}
-.espera input::placeholder { color: var(--tinta-suave); opacity: 0.85; }
-.espera input:focus-visible { outline: 3px solid var(--tinta); outline-offset: 2px; }
-.espera input[aria-invalid="true"] { border-color: #B3261E; }
-.espera__msg { min-height: 1.55em; margin-top: 10px; font-size: 1rem; font-weight: 600; }
-.espera__msg[data-tipo="erro"] { color: #8F1D17; }
-.espera__msg:empty { min-height: 0; margin: 0; }
+/* ---------- Ação principal ---------- */
+.acao { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.acao .nota { margin: 0; }
 
 /* ---------- Atalho ---------- */
 .teclas { display: flex; flex-wrap: wrap; gap: 28px 48px; }
@@ -176,21 +161,23 @@ kbd.larga { min-width: 84px; font-size: 1.375rem; }
 .planos h2 { max-width: 13em; }
 .planos__nota { margin-top: 14px; color: var(--tinta-suave); font-size: 1rem; }
 .planos__grade { display: grid; gap: 16px; margin-top: 48px; }
-.plano { display: flex; flex-direction: column; gap: 18px; padding: 36px; border-radius: 20px; align-items: flex-start; }
-.plano__preco { font-size: clamp(2.5rem, 5vw, 3.75rem); font-weight: 800; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+.plano { display: flex; flex-direction: column; gap: 18px; padding: 36px 32px; border-radius: 20px; align-items: flex-start; }
+.plano__preco { font-size: clamp(2.5rem, 4.2vw, 3.25rem); font-weight: 800; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
 .plano__preco span { font-size: 1.25rem; letter-spacing: 0; font-weight: 600; margin-left: 4px; }
 .plano__anual { font-weight: 600; }
 .plano ul { display: grid; gap: 8px; }
 .plano li { padding-left: 22px; position: relative; }
 .plano li::before { content: ""; position: absolute; left: 0; top: 0.62em; width: 10px; height: 10px; border-radius: 50%; background: currentColor; opacity: 0.35; }
 .plano .botao { margin-top: auto; }
-.plano--gratis { background: var(--papel-claro); }
+.plano--gratis, .plano--fluente { background: var(--papel-claro); }
+.plano__selo { padding: 6px 12px; border-radius: 8px; background: var(--laranja); color: var(--tinta); font-weight: 800; font-size: 0.9375rem; line-height: 1.2; }
 .plano--pro { background: var(--tinta); color: var(--sobre-tinta); }
 .plano--pro .plano__anual { color: var(--sobre-tinta-suave); }
 .plano--pro li::before { background: var(--laranja); opacity: 1; }
 
-@media (min-width: 800px) {
-  .planos__grade { grid-template-columns: 5fr 7fr; align-items: stretch; }
+@media (min-width: 1000px) {
+  .planos__grade { grid-template-columns: repeat(3, 1fr); align-items: stretch; }
+  .plano--pro { margin-block: -24px; padding-block: 60px; }
 }
 
 /* ---------- Perguntas ---------- */
@@ -224,8 +211,7 @@ details p { padding-bottom: 24px; max-width: 36em; }
   .passo { padding-block: 44px; }
   .passo > * + * { margin-top: 20px; }
   .passo--abre { padding-top: 24px; }
-  .espera__linha .botao { width: 100%; }
-  .espera input { flex-basis: 100%; font-size: 1rem; }
+  .acao .botao { width: 100%; }
   .figura img { width: min(100%, 300px); }
   .plano { padding: 28px 24px; }
   kbd { min-width: 56px; height: 56px; font-size: 1.5rem; }

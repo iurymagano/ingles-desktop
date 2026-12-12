@@ -12,7 +12,7 @@ cada seção traz a própria imagem. Momento de movimento único: a janela "cheg
 ## Cor
 - Papel `#E6EAF0` (fundo), papel claro `#F4F6F9`, papel escuro `#D3D9E4` (degraus de tom, sem linhas)
 - Tinta `#111B3A` (texto, faixas escuras, plano Pro), tinta suave `#3B4666`
-- Laranja `#E8964A`: o mesmo do app. Só na ação principal e em detalhes do app (marca, pontos do ritmo)
+- Laranja `#E8964A`: o mesmo do app. Só na ação principal, no selo "Mais escolhido" e em detalhes do app (marca, pontos do ritmo)
 
 ## Tipo
 Fonte do sistema (`ui-sans-serif`/SF/Segoe/Roboto), sem arquivo externo. Título 800, tracking -0.03 a
@@ -29,7 +29,10 @@ chat-explicar (25), corrigir (31, com a linha "Voz: voz de teste" apagada), conv
 revisao (34), pronuncia (37), bolinha (42). Os prints têm a janela translúcida, por isso mostram o fundo da página.
 
 ## Decisões e descartes
-- Lista de espera: `action` vazio e `site.js` só mostra mensagem local. Ligar ao serviço onde está o `TODO`.
+- Ação principal: "Baixar grátis para Mac" (releases/latest), com "Windows e Linux em breve" ao lado, discreto. Sem formulário de e-mail, sem "beta" e sem "lista de espera" (rodada 2).
+- Planos: três cartões, Grátis / Pro / Fluente. O Pro fica no meio, em tinta, mais alto (margem negativa) e com o selo laranja "Mais escolhido"; Grátis e Fluente em papel claro. Botões de assinar apontam para `#` com `<!-- TODO: link do checkout -->`.
+- Nome "Fluente" é provisório: comentário no topo de `index.html` diz onde trocar.
+- `site.js` só troca a imagem da janela; não há mais lógica de formulário.
 - Sem nomes de tecnologia e sem concorrentes na página.
 - Descartado: fileira de três vantagens com ícone, depoimentos e números de vaidade (não existem ainda).
 - Prints com área de trabalho ou barra de menus (01, 02, 06 a 11) ficaram de fora por poderem ter dado pessoal.
