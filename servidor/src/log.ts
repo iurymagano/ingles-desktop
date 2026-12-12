@@ -25,7 +25,8 @@ export function criarLog(escrever: (linha: string) => void = (linha) => process.
   return (nivel, evento, campos = {}) => {
     const limpos: Record<string, string | number | boolean | null> = {};
     for (const [chave, valor] of Object.entries(campos)) {
-      if (valor === undefined) continue;
+      // `nivel` e `evento` são do próprio log: um campo com esse nome não pode trocar o nome do evento.
+      if (valor === undefined || chave === 'nivel' || chave === 'evento') continue;
       limpos[chave] = typeof valor === 'string' ? limpar(valor) : valor;
     }
     escrever(JSON.stringify({ nivel, evento, ...limpos }));

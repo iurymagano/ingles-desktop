@@ -23,7 +23,7 @@ export async function sincronizarAssinatura(
   if (!conta && evento.clienteId) conta = await banco.buscarContaPorCliente(evento.clienteId);
   if (!conta && evento.contaId) conta = await banco.buscarConta(evento.contaId);
   if (!conta) {
-    deps.log('aviso', 'webhook_sem_conta', { evento: evento.tipo, assinatura: dados.id });
+    deps.log('aviso', 'webhook_sem_conta', { tipo: evento.tipo, assinatura: dados.id });
     return false;
   }
   if (dados.clienteId && conta.clienteCobrancaId !== dados.clienteId) {
@@ -49,6 +49,6 @@ export async function sincronizarAssinatura(
     atrasadaDesde,
     atualizadaEm: agora,
   });
-  deps.log('info', 'assinatura_atualizada', { evento: evento.tipo, status: dados.status, plano: dados.plano });
+  deps.log('info', 'assinatura_atualizada', { tipo: evento.tipo, status: dados.status, plano: dados.plano });
   return true;
 }
