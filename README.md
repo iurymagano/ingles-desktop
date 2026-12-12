@@ -58,7 +58,7 @@ INGLES_TUTOR=falso INGLES_VOZ=falsa INGLES_FALA=falsa npm run dev
 | `INGLES_TESTE=1` e `INGLES_TESTE_OCULTO=1` | Só nos testes: ganchos de teste e janelas invisíveis (veja "Testes invisíveis"). |
 | `INGLES_SERVIDOR_URL` | Servidor da conta em desenvolvimento (ex.: `http://localhost:8787`). `http` só vale para `localhost`. No app empacotado vale o endereço embutido no build. |
 | `INGLES_SERVIDOR_URL_BUILD` | Só na hora do `npm run build`: endereço https do servidor que fica embutido no app. Sem ela vale um endereço de exemplo e a conta não funciona. |
-| `INGLES_ATUALIZAR_MODO` | Só nos testes: força o atualizador em `completo` (baixa e reinicia) ou `so-avisar` (só mostra "Baixar versão X"). |
+| `INGLES_ATUALIZAR_MODO` | Só nos testes: força o atualizador em `completo` (baixa e reinicia) ou `so-avisar` (só mostra "Baixar a versão X"). |
 
 Em desenvolvimento, as variáveis podem ficar num arquivo `.env` na raiz (copie o `.env.example`).
 Esse arquivo é ignorado pelo git e **nunca** é lido pelo app empacotado.
@@ -226,8 +226,8 @@ download) e `INGLES_RELATORIO_REAL=<arquivo.json>` grava os tempos e a nota.
   (em desenvolvimento e nos testes, também `http` em `localhost`). Cancelar mantém o acesso até o fim do período pago.
 - **Atualização automática** (`src/main/atualizar.ts`, electron-updater lendo os GitHub Releases), desligada em
   desenvolvimento, nos testes e no Linux fora do AppImage; confere ao abrir e a cada 6 horas:
-  - **Windows e Linux (AppImage):** baixa sozinho e mostra "Reiniciar para atualizar (vX)".
-  - **Mac sem assinatura:** só avisa. Mostra "Baixar versão X" na bandeja e no chat, e o clique abre
+  - **Windows e Linux (AppImage):** baixa sozinho. Na bandeja aparece "Baixando a versão X…" (item desligado) e, com o download pronto, "Reiniciar para atualizar (X)".
+  - **Mac sem assinatura:** só avisa. Mostra "Baixar a versão X" na bandeja e no chat, e o clique abre
     `https://github.com/iurymagano/ingles-desktop/releases/latest`. O Squirrel.Mac não instala atualização de app não
     assinado. Quando o Mac passar a ser assinado, troque o modo do Mac para `completo` em `modoDaPlataforma`
     (`src/main/atualizar.ts`). O `latest-mac.yml` já sai com as duas arquiteturas (nota em "Publicar uma versão").
@@ -287,7 +287,7 @@ O app é distribuído pelos [GitHub Releases](https://github.com/iurymagano/ingl
 ser verificado), vá em **Ajustes do Sistema > Privacidade e Segurança**, role até **Segurança** e clique em
 **Abrir mesmo assim**; confirme com **Abrir** (e a senha, se pedir). O botão fica ali por cerca de uma hora depois da
 tentativa. Depois disso o app abre normalmente com duplo clique. No Mac as atualizações não são automáticas: o app
-avisa "Baixar versão X" e leva à página do download.
+avisa "Baixar a versão X" e leva à página do download.
 
 **Windows.** O SmartScreen pede para confirmar em "Mais informações" > "Executar assim mesmo". Atualiza sozinho.
 

@@ -1,7 +1,8 @@
 // Atualização do app pelas Releases do GitHub (electron-updater).
-//  - Windows (NSIS) e Linux (AppImage): baixa em segundo plano; a bandeja mostra "Reiniciar para atualizar (vX)".
+//  - Windows (NSIS) e Linux (AppImage): baixa em segundo plano; a bandeja mostra "Baixando a versão X…" (item
+//    desligado) e, com o download pronto, "Reiniciar para atualizar (X)".
 //  - Mac: o app ainda não é assinado pela Apple, e sem assinatura o macOS não deixa o app se instalar sozinho.
-//    Então só DETECTA a versão nova (sem baixar) e mostra "Baixar versão X", que abre a página da versão no navegador.
+//    Então só DETECTA a versão nova (sem baixar) e mostra "Baixar a versão X", que abre a página da versão no navegador.
 //  - Desligado em desenvolvimento, nos testes e no Linux fora do AppImage.
 import { SEM_ATUALIZACAO, type EstadoAtualizacao } from '../shared/atualizacao';
 import { resumoSeguroDeErro } from './tutor/sanitizar';
@@ -86,15 +87,21 @@ export class Atualizador {
     u.autoInstallOnAppQuit = completo;
 
     u.on('update-available', (info) => {
-      // Só avisar: sem download não há "pronto para instalar", há "baixar".
-      if (!completo && VERSAO.test(info.version)) this.definir({ tipo: 'baixar', versao: info.version, rotulo: `Baixar versão ${info.version}` });
+      if (!VERSAO.test(info.version)) return;
+      // Mac: só avisar (sem download não há "pronto para instalar", há "baixar"). Windows e Linux: o download já começou.
+      if (completo) this.definir({ tipo: 'baixando', versao: info.version, rotulo: `Baixando a versão ${info.version}…` });
+      else this.definir({ tipo: 'baixar', versao: info.version, rotulo: `Baixar a versão ${info.version}` });
     });
     u.on('update-downloaded', (info) => {
       if (completo && VERSAO.test(info.version)) {
-        this.definir({ tipo: 'reiniciar', versao: info.version, rotulo: `Reiniciar para atualizar (v${info.version})` });
+        this.definir({ tipo: 'reiniciar', versao: info.version, rotulo: `Reiniciar para atualizar (${info.version})` });
       }
     });
-    u.on('error', (erro) => this.log(`[atualizar] ${resumoSeguroDeErro(erro)}`));
+    u.on('error', (erro) => {
+      this.log(`[atualizar] ${resumoSeguroDeErro(erro)}`);
+      // Download que falhou: tira o "Baixando…" do menu; a próxima verificação tenta de novo.
+      if (this.atual.tipo === 'baixando') this.definir(SEM_ATUALIZACAO);
+    });
 
     this.primeira = setTimeout(() => void this.verificar(), PRIMEIRA_VERIFICACAO_MS);
     this.periodica = setInterval(() => void this.verificar(), INTERVALO_VERIFICACAO_MS);

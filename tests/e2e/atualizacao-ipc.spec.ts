@@ -17,6 +17,11 @@ const estado = (): Promise<EstadoAtualizacao> =>
 const executar = (): Promise<void> =>
   s.chat.evaluate(() => (globalThis as unknown as { ingles: { atualizacao: { executar(): Promise<void> } } }).ingles.atualizacao.executar());
 const itensDoMenu = (): Promise<string[]> => s.app.evaluate(() => (globalThis as unknown as G).__ingles.bandeja.itensVisiveis().map((i) => i.label));
+const primeiroItem = (): Promise<{ label: string; enabled: boolean }> =>
+  s.app.evaluate(() => {
+    const i = (globalThis as unknown as G).__ingles.bandeja.itensVisiveis()[0]!;
+    return { label: i.label, enabled: i.enabled };
+  });
 const emitir = (evento: 'update-available' | 'update-downloaded', versao: string): Promise<void> =>
   s.app.evaluate((_, [e, v]) => (globalThis as unknown as { __ingles: { atualizacao: { falso: { emitir(e: string, v: string): void } } } }).__ingles.atualizacao.falso.emitir(e as string, v as string), [evento, versao]);
 
@@ -26,11 +31,11 @@ test('sem versão nova: nada de aviso no menu nem na ponte', async () => {
   expect((await itensDoMenu())[0]).toBe('Abrir chat');
 });
 
-test('Mac sem assinatura: avisa "Baixar versão X" e o clique abre a página das versões, sem instalar nada', async () => {
+test('Mac sem assinatura: avisa "Baixar a versão X" e o clique abre a página das versões, sem instalar nada', async () => {
   s = await abrirApp({ INGLES_ATUALIZAR_MODO: 'so-avisar' });
   await emitir('update-available', '1.2.0');
-  await expect.poll(estado).toEqual({ tipo: 'baixar', versao: '1.2.0', rotulo: 'Baixar versão 1.2.0' });
-  expect((await itensDoMenu()).slice(0, 2)).toEqual(['Baixar versão 1.2.0', '']);
+  await expect.poll(estado).toEqual({ tipo: 'baixar', versao: '1.2.0', rotulo: 'Baixar a versão 1.2.0' });
+  expect((await itensDoMenu()).slice(0, 2)).toEqual(['Baixar a versão 1.2.0', '']);
 
   await executar();
   expect(await s.app.evaluate(() => (globalThis as unknown as G).__ingles.conta.urlsAbertas)).toEqual(['https://github.com/iurymagano/ingles-desktop/releases/latest']);
@@ -40,10 +45,12 @@ test('Mac sem assinatura: avisa "Baixar versão X" e o clique abre a página das
 test('Windows e Linux: baixa em segundo plano e oferece "Reiniciar para atualizar"; o clique instala', async () => {
   s = await abrirApp({ INGLES_ATUALIZAR_MODO: 'completo' });
   await emitir('update-available', '1.2.0');
-  expect(await estado()).toMatchObject({ tipo: 'nenhuma' }); // ainda baixando
+  // Durante o download o menu mostra "Baixando a versão 1.2.0…", desligado.
+  await expect.poll(estado).toEqual({ tipo: 'baixando', versao: '1.2.0', rotulo: 'Baixando a versão 1.2.0…' });
+  expect(await primeiroItem()).toEqual({ label: 'Baixando a versão 1.2.0…', enabled: false });
   await emitir('update-downloaded', '1.2.0');
-  await expect.poll(estado).toEqual({ tipo: 'reiniciar', versao: '1.2.0', rotulo: 'Reiniciar para atualizar (v1.2.0)' });
-  expect((await itensDoMenu())[0]).toBe('Reiniciar para atualizar (v1.2.0)');
+  await expect.poll(estado).toEqual({ tipo: 'reiniciar', versao: '1.2.0', rotulo: 'Reiniciar para atualizar (1.2.0)' });
+  expect(await primeiroItem()).toEqual({ label: 'Reiniciar para atualizar (1.2.0)', enabled: true });
 
   await executar();
   expect(await s.app.evaluate(() => (globalThis as unknown as { __ingles: { atualizacao: { falso: { instalacoes: unknown[] } } } }).__ingles.atualizacao.falso.instalacoes)).toEqual([{ silencioso: false, reabrir: true }]);

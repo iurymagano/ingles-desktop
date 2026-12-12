@@ -7,6 +7,7 @@ export interface ItemMenuVisivel {
   label: string;
   type: string;
   checked: boolean;
+  enabled: boolean;
   accelerator?: string | undefined;
 }
 
@@ -18,7 +19,7 @@ export class Bandeja {
   private tray: Tray | null = null;
   private atalho: string | null = null;
   private imagem: Electron.NativeImage | null = null;
-  private atualizacao: { rotulo: string; acao: () => void } | null = null;
+  private atualizacao: { rotulo: string; acao: () => void; habilitado: boolean } | null = null;
 
   constructor(
     private readonly janelas: Janelas,
@@ -34,9 +35,12 @@ export class Bandeja {
     this.atualizar();
   }
 
-  /** Item "Reiniciar para atualizar (vX)" ou "Baixar versão X" no alto do menu; null tira o item. */
-  definirAtualizacao(item: { rotulo: string; acao: () => void } | null): void {
-    this.atualizacao = item;
+  /**
+   * Item de atualização no alto do menu: "Reiniciar para atualizar (X)", "Baixar a versão X" ou, desligado,
+   * "Baixando a versão X…" (`habilitado: false`); null tira o item.
+   */
+  definirAtualizacao(item: { rotulo: string; acao: () => void; habilitado?: boolean } | null): void {
+    this.atualizacao = item ? { ...item, habilitado: item.habilitado ?? true } : null;
     this.atualizar();
   }
 
@@ -81,7 +85,7 @@ export class Bandeja {
   private modelo(): MenuItemConstructorOptions[] {
     const cmd = process.platform === 'darwin' ? 'Command' : 'Control';
     const aviso: MenuItemConstructorOptions[] = this.atualizacao
-      ? [{ label: this.atualizacao.rotulo, click: () => this.atualizacao?.acao() }, { type: 'separator' }]
+      ? [{ label: this.atualizacao.rotulo, enabled: this.atualizacao.habilitado, click: () => this.atualizacao?.acao() }, { type: 'separator' }]
       : [];
     return [
       ...aviso,
@@ -138,6 +142,7 @@ export class Bandeja {
       label: i.label,
       type: i.type,
       checked: i.checked,
+      enabled: i.enabled,
       accelerator: i.accelerator ?? undefined,
     }));
   }

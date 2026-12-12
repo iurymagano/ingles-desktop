@@ -198,7 +198,9 @@ async function iniciar(): Promise<void> {
     modo: modoAtualizacao,
     abrirExterno,
     aoMudar: (estado) => {
-      bandeja.definirAtualizacao(estado.rotulo ? { rotulo: estado.rotulo, acao: () => atualizador.executar() } : null);
+      bandeja.definirAtualizacao(
+        estado.rotulo ? { rotulo: estado.rotulo, acao: () => atualizador.executar(), habilitado: estado.tipo !== 'baixando' } : null,
+      );
       janelas.enviarParaTodas(CANAL.atualizacaoMudou, estado);
     },
   });

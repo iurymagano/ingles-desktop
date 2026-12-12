@@ -80,16 +80,35 @@ describe('Atualizador: Windows e Linux (completo)', () => {
     expect(updater.verificacoes).toBe(3);
   });
 
-  it('versão disponível ainda não é para reiniciar: espera terminar o download', () => {
+  it('versão disponível ainda não é para reiniciar: mostra "Baixando a versão X…" até terminar o download', () => {
+    const { a, updater, estados } = montar('completo');
+    updater.emitir('update-available', '1.2.0');
+    expect(estados).toEqual([{ tipo: 'baixando', versao: '1.2.0', rotulo: 'Baixando a versão 1.2.0…' }]);
+    // Não há o que clicar enquanto baixa: nem instala, nem abre o navegador.
+    a.executar();
+    expect(updater.instalacoes).toEqual([]);
+  });
+
+  it('do "Baixando…" passa para "Reiniciar para atualizar (X)" quando o download termina', () => {
     const { updater, estados } = montar('completo');
     updater.emitir('update-available', '1.2.0');
-    expect(estados).toEqual([]);
+    updater.emitir('update-downloaded', '1.2.0');
+    expect(estados.map((e) => e.tipo)).toEqual(['baixando', 'reiniciar']);
+  });
+
+  it('se o download falha, o "Baixando…" sai do menu e a próxima verificação tenta de novo', async () => {
+    const { updater, estados } = montar('completo');
+    updater.emitir('update-available', '1.2.0');
+    updater.emitirErro(new Error('rede caiu'));
+    expect(estados.map((e) => e.tipo)).toEqual(['baixando', 'nenhuma']);
+    await vi.advanceTimersByTimeAsync(PRIMEIRA_VERIFICACAO_MS);
+    expect(updater.verificacoes).toBe(1);
   });
 
   it('com a versão baixada, mostra "Reiniciar para atualizar" e o clique instala e reabre o app', () => {
     const { a, updater, estados } = montar('completo');
     updater.emitir('update-downloaded', '1.2.0');
-    expect(estados).toEqual([{ tipo: 'reiniciar', versao: '1.2.0', rotulo: 'Reiniciar para atualizar (v1.2.0)' }]);
+    expect(estados).toEqual([{ tipo: 'reiniciar', versao: '1.2.0', rotulo: 'Reiniciar para atualizar (1.2.0)' }]);
     a.executar();
     expect(updater.instalacoes).toEqual([{ silencioso: false, reabrir: true }]);
   });
@@ -116,10 +135,10 @@ describe('Atualizador: Mac sem assinatura (só avisar)', () => {
     expect(updater.autoInstallOnAppQuit).toBe(false);
   });
 
-  it('detecta a versão nova e mostra "Baixar versão X"', () => {
+  it('detecta a versão nova e mostra "Baixar a versão X"', () => {
     const { updater, estados } = montar('so-avisar');
     updater.emitir('update-available', '1.2.0');
-    expect(estados).toEqual([{ tipo: 'baixar', versao: '1.2.0', rotulo: 'Baixar versão 1.2.0' }]);
+    expect(estados).toEqual([{ tipo: 'baixar', versao: '1.2.0', rotulo: 'Baixar a versão 1.2.0' }]);
   });
 
   it('o clique abre a página da última versão no GitHub e nunca instala', () => {
@@ -199,13 +218,16 @@ describe('Atualizador: falhas e entradas ruins', () => {
 
 describe('faixa de aviso de versão', () => {
   it('no Mac diz que a versão está disponível e oferece Baixar', () => {
-    expect(textoDaFaixa({ tipo: 'baixar', versao: '1.4.0', rotulo: 'Baixar versão 1.4.0' })).toEqual({ texto: 'Versão 1.4.0 disponível.', botao: 'Baixar' });
+    expect(textoDaFaixa({ tipo: 'baixar', versao: '1.4.0', rotulo: 'Baixar a versão 1.4.0' })).toEqual({ texto: 'Versão 1.4.0 disponível.', botao: 'Baixar' });
   });
   it('no Windows e no Linux diz que está pronta e oferece Reiniciar para atualizar', () => {
     expect(textoDaFaixa({ tipo: 'reiniciar', versao: '1.4.0', rotulo: 'x' })).toEqual({
       texto: 'Versão 1.4.0 pronta para instalar.',
       botao: 'Reiniciar para atualizar',
     });
+  });
+  it('enquanto baixa (Windows e Linux) não mostra faixa: só o menu da bandeja avisa', () => {
+    expect(textoDaFaixa({ tipo: 'baixando', versao: '1.4.0', rotulo: 'Baixando a versão 1.4.0…' })).toBeNull();
   });
   it('sem versão nova não mostra faixa', () => {
     expect(textoDaFaixa(SEM_ATUALIZACAO)).toBeNull();
