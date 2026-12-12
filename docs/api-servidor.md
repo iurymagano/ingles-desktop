@@ -17,6 +17,7 @@ O login é por um código de 6 dígitos enviado ao e-mail, pelo Supabase Auth, s
 1. `POST /v1/auth/codigo {email}` envia o código e responde `{enviado: true}`.
    - Para não revelar se o e-mail já tem conta, responde igual nos dois casos.
    - Limita os pedidos: no máximo 1 por minuto e 5 por hora por e-mail e por IP. Acima disso, responde 429 `muitas_tentativas`.
+   - **Toda resposta 429 `muitas_tentativas` traz o cabeçalho `Retry-After`**, com os segundos até poder tentar de novo (número inteiro, no mínimo 1). O app mostra a espera e deixa o botão desligado até lá.
 2. `POST /v1/auth/entrar {email, codigo}` responde `{sessao, conta}`.
    - Código errado ou vencido: 400 `codigo_invalido`.
    - O primeiro login cria a conta no plano Grátis.
@@ -43,6 +44,16 @@ Os limites são provisórios e ficam num lugar só, `servidor/src/planos.ts`. Se
 - **Modelos:** as variáveis `IA_MODELO_ECONOMICO` (padrão `claude-haiku-5-5`) e `IA_MODELO_AVANCADO` (padrão `claude-sonnet-5-5`).
 - **Quando estoura:** 402 `limite_atingido`, com `erro.limite = {plano, tipo: 'dia' | 'mes', uso}`. O app mostra a mensagem e o botão Assinar.
 
+### Excluir a conta (LGPD)
+
+`DELETE /v1/conta` (autenticada, sem corpo) responde `{excluida: true}` (`RespostaExcluirConta`).
+
+- **Cancela na hora** a assinatura na Stripe, se houver, sem esperar o fim do período e sem reembolso automático. Também fecha uma página de pagamento que tenha ficado aberta.
+- **Apaga o usuário** no login (Supabase Auth) e, em cascata, a conta, as assinaturas e os contadores de uso. O e-mail deixa de existir no servidor.
+- **Se a Stripe falhar**, a conta não é apagada: a resposta é 503 `indisponivel` e a pessoa pode tentar de novo. Nesse caso nada mudou do ponto de vista dela.
+- **Depois de pronto**, o token de acesso e o de renovação deixam de valer (401 `nao_autenticado`). O app apaga a sessão do cofre e volta à tela de entrada. Entrar de novo com o mesmo e-mail abre uma conta nova, no Grátis e com o uso zerado.
+- A Stripe guarda por conta própria o cliente e o histórico de cobranças, por obrigação fiscal. O servidor não os apaga.
+
 ## Tutor
 
 | Rota | Corpo | Resposta |
@@ -63,7 +74,12 @@ O servidor usa os mesmos prompts e validações do app: `montarParametros*`, `va
   - Trata `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted` e `invoice.payment_failed`.
   - Busca a assinatura na Stripe antes de mudar o plano. Idempotente pelo id do evento.
   - Status Stripe → contrato: `active`/`trialing` → ativa; `past_due`/`unpaid` → atrasada; `incomplete` → pendente; `canceled`/`incomplete_expired` → cancelada.
-- O preço vem de `PRECOS` (mesmo padrão do Bora Orçar: valor no código, ligado ao produto do catálogo pelas variáveis `STRIPE_PRODUTO_PRO` e `STRIPE_PRODUTO_FLUENTE`).
+  - Assinatura marcada para cancelar no fim do período (`cancel_at_period_end`) também vira `cancelada`, com `ateEm` no futuro. Enquanto `ateEm` não passa, o plano pago segue valendo.
+- **Carência do pagamento atrasado (7 dias).** Com a assinatura `atrasada` (`past_due` ou `unpaid` na Stripe), o plano pago continua valendo por 7 dias, **contados da primeira falha**. Depois disso a conta volta ao Grátis, até o pagamento normalizar.
+  - Novas tentativas de cobrança que também falham não estendem o prazo. Quando o pagamento normaliza, a conta volta ao plano e a contagem zera; uma falha nova depois disso abre outra carência de 7 dias.
+  - Na `Assinatura` de uma conta atrasada, **`ateEm` é o fim da carência** (primeira falha + 7 dias), a data em que o plano volta ao Grátis. O app mostra "regularize até {ateEm}". Passada a data, `conta.plano` vem `gratis` e `assinatura.status` segue `atrasada`, para o app avisar e levar ao portal.
+  - Quem está atrasado não abre um segundo checkout (400 `entrada_invalida`, a mensagem manda usar "Gerenciar assinatura"); o caminho é o portal, para trocar o cartão.
+- O valor vem de `PRECOS`, e o servidor cobra o preço do **catálogo da Stripe** achado pela chave de busca (`lookup_key`): `pro_mensal`, `pro_anual`, `fluente_mensal` ou `fluente_anual`. O script `npm run catalogo`, na pasta do servidor, cria e confere os produtos e preços a partir de `PRECOS` (o produto é o das variáveis `STRIPE_PRODUTO_PRO` e `STRIPE_PRODUTO_FLUENTE`). Se o preço faltar ou estiver diferente de `PRECOS`, o checkout não abre e a resposta é 503 `indisponivel`. Como os preços estão no catálogo, o portal do cliente pode trocar de plano entre eles.
 - O meio de pagamento fica atrás de uma interface (`servidor/src/cobranca/`).
 
 ## Modo local

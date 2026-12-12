@@ -12,4 +12,12 @@ export default tseslint.config(
       'no-console': ['warn', { allow: ['warn', 'error'] }],
     },
   },
+  {
+    // O site de divulgação é JavaScript simples de navegador: tem os globals do navegador, e só ele.
+    files: ['site/**/*.js'],
+    languageOptions: {
+      sourceType: 'script',
+      globals: { document: 'readonly', window: 'readonly', IntersectionObserver: 'readonly' },
+    },
+  },
 );
