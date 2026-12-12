@@ -1,7 +1,7 @@
 import { release } from 'node:os';
 import { join } from 'node:path';
 import { BrowserWindow, type BrowserWindowConstructorOptions, type Rectangle, app, screen } from 'electron';
-import type { EstadoApp, MaterialJanela } from '../shared/tipos';
+import type { EstadoApp, MaterialJanela, SecaoPrefs } from '../shared/tipos';
 import { CANAL } from '../shared/canais';
 import type { ConfigMain } from './config';
 import type { ArmazemJanelas } from './estado-janelas';
@@ -43,6 +43,8 @@ export class Janelas {
   private chat: BrowserWindow | null = null;
   private orbe: BrowserWindow | null = null;
   private prefs: BrowserWindow | null = null;
+  /** Seção que o último pedido de abrir as Preferências quer ver; a tela pega ao montar. */
+  private secaoPrefs: SecaoPrefs | null = null;
   private saindo = false;
   private ouvintes = new Set<() => void>();
   private modoBolinhaAtual: boolean;
@@ -187,9 +189,17 @@ export class Janelas {
     this.notificar();
   }
 
-  abrirPreferencias(): void {
+  /** A seção que o pedido de abrir deixou esperando; pegar limpa o pedido. */
+  pegarSecaoPrefs(): SecaoPrefs | null {
+    const secao = this.secaoPrefs;
+    this.secaoPrefs = null;
+    return secao;
+  }
+
+  abrirPreferencias(secao?: SecaoPrefs): void {
     const existente = this.janelaPrefs;
     if (existente) {
+      if (secao && !existente.webContents.isDestroyed()) existente.webContents.send(CANAL.prefsIrPara, secao);
       if (this.d.modoTeste) {
         existente.showInactive();
       } else {
@@ -198,6 +208,7 @@ export class Janelas {
       }
       return;
     }
+    this.secaoPrefs = secao ?? null;
     const w = new BrowserWindow(
       this.paraTeste({
         width: 480,

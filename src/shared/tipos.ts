@@ -235,6 +235,10 @@ export interface ResultadoSegredo {
   mensagem?: string | undefined;
 }
 
+/** Blocos das Preferências que outras telas sabem abrir. */
+export const SECOES_PREFS = ['chave'] as const;
+export type SecaoPrefs = (typeof SECOES_PREFS)[number];
+
 /** API exposta ao renderer pelo preload em `window.ingles`. */
 export interface ApiIngles {
   estado: {
@@ -242,7 +246,12 @@ export interface ApiIngles {
     aoMudar(cb: (e: EstadoApp) => void): () => void;
     definirBolinha(ligada: boolean): Promise<void>;
     fecharChat(): Promise<void>;
-    abrirPreferencias(): Promise<void>;
+    /** `secao` leva a pessoa direto a um bloco das Preferências (hoje só a chave própria da Anthropic). */
+    abrirPreferencias(secao?: SecaoPrefs): Promise<void>;
+    /** Só nas Preferências: a seção que o pedido de abrir deixou esperando (e limpa o pedido). */
+    secaoPrefsPendente(): Promise<SecaoPrefs | null>;
+    /** Só nas Preferências: pedido de ir a uma seção com a janela já aberta. */
+    aoIrParaSecaoPrefs(cb: (secao: SecaoPrefs) => void): () => void;
   };
   tutor: {
     perguntar(texto: string): Promise<ResultadoTutor>;

@@ -16,7 +16,9 @@ const api: ApiIngles = {
     aoMudar: (cb) => assinar(CANAL.estadoMudou, cb),
     definirBolinha: (ligada) => ipcRenderer.invoke(CANAL.estadoBolinha, ligada),
     fecharChat: () => ipcRenderer.invoke(CANAL.chatFechar),
-    abrirPreferencias: () => ipcRenderer.invoke(CANAL.prefsAbrir),
+    abrirPreferencias: (secao) => ipcRenderer.invoke(CANAL.prefsAbrir, secao),
+    secaoPrefsPendente: () => ipcRenderer.invoke(CANAL.prefsSecaoPendente),
+    aoIrParaSecaoPrefs: (cb) => assinar(CANAL.prefsIrPara, cb),
   },
   tutor: {
     perguntar: (texto) => ipcRenderer.invoke(CANAL.tutorPerguntar, texto),

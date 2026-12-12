@@ -5,6 +5,8 @@ export const CANAL = {
   estadoBolinha: 'estado:bolinha',
   chatFechar: 'chat:fechar',
   prefsAbrir: 'prefs:abrir',
+  prefsSecaoPendente: 'prefs:secao-pendente',
+  prefsIrPara: 'prefs:ir-para',
 
   tutorPerguntar: 'tutor:perguntar',
   tutorConversar: 'tutor:conversar',
