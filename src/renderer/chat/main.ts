@@ -1,9 +1,13 @@
 import '../comum/base.css';
 import './chat.css';
+import '../comum/conta.css';
+import { TEXTO_SESSAO_ACABOU } from '../../shared/conta-fluxos';
+import { textoContador } from '../../shared/conta-textos';
 import { textoEtiquetaVoz } from '../../shared/rotulos';
 import type { StatusVoz } from '../../shared/tipos';
 import { api } from '../comum/api';
 import { player } from '../comum/audio';
+import { conta } from '../comum/conta-store';
 import { fecharMicrofone } from '../comum/controle-microfone';
 import { pararLoopAtual } from '../comum/controle-repetir';
 import { h } from '../comum/dom';
@@ -12,6 +16,11 @@ import { estado } from '../comum/estado';
 import { criarAbaChat } from './aba-chat';
 import { criarAbaConversa } from './aba-conversa';
 import { criarAbaPalavras } from './aba-palavras';
+import { criarFaixaAtualizacao } from './faixa-atualizacao';
+import { abrirFolhaDePlanos, fecharFolhaDePlanos } from './folha-planos';
+import { registrarNavegacao } from './navegacao';
+import { criarPainelEntrar } from './painel-entrar';
+import { criarPainelPagamento, pagamento } from './painel-pagamento';
 import { palavras } from './palavras-store';
 import { prefs } from './prefs-store';
 
@@ -53,12 +62,76 @@ async function iniciar(): Promise<void> {
   const fechar = h('button', { class: 'x', type: 'button', 'aria-label': 'Fechar', title: 'Fechar (Esc)' }, icone('x'));
   const cab = h('header', { class: 'cab' }, h('div', { class: 'grip' }), abas, h('div', { class: 'espaco' }), minimizar, fechar);
 
-  const rodape = h('div', { class: 'rodape', role: 'status', 'aria-live': 'off' });
-  const janela = h('div', { class: 'janela' }, cab, abaChat.el, abaConversa.el, abaPalavras.el, rodape);
+  // Rodapé: "Faltam 2 pedidos hoje" à esquerda (só no plano Grátis) e a etiqueta de voz à direita.
+  const contador = h('span', { class: 'contador', hidden: true });
+  const etiquetaVoz = h('span', { class: 'voz' });
+  const rodape = h('div', { class: 'rodape', role: 'status', 'aria-live': 'off' }, contador, etiquetaVoz);
+  const faixa = criarFaixaAtualizacao();
+  // Entrar e Pagamento: painéis que tomam o lugar da aba (cabeçalho e abas continuam).
+  const hostPainel = h('section', { class: 'aba', role: 'tabpanel', 'aria-label': 'Chat', hidden: true });
+  const janela = h('div', { class: 'janela' }, cab, faixa.el, hostPainel, abaChat.el, abaConversa.el, abaPalavras.el, rodape);
   raiz.append(janela);
 
   let atual: Aba = 'chat';
+  let painel: { tipo: 'entrar' | 'pagamento'; destruir: () => void } | null = null;
+  function fecharPainel(): void {
+    if (!painel) return;
+    painel.destruir();
+    painel = null;
+    hostPainel.replaceChildren();
+    hostPainel.hidden = true;
+  }
+  function mostrarPainel(tipo: 'entrar' | 'pagamento', p: { el: HTMLElement; focar: () => void; destruir: () => void }): void {
+    fecharFolhaDePlanos();
+    if (atual !== 'chat') irPara('chat');
+    fecharPainel();
+    painel = { tipo, destruir: p.destruir };
+    hostPainel.replaceChildren(p.el);
+    hostPainel.hidden = false;
+    abaChat.el.hidden = true;
+    abaConversa.el.hidden = true;
+    abaPalavras.desativar();
+    p.focar();
+  }
+  function mostrarEntrar(aviso?: string): void {
+    if (conta.dados?.logada) return;
+    const p = criarPainelEntrar({
+      ...(aviso ? { aviso } : {}),
+      aoVoltar: () => irPara(atual),
+      aoEntrar: (e) => {
+        conta.usar(e);
+        irPara('chat');
+      },
+      aoUsarChave: () => void api.estado.abrirPreferencias('chave'),
+    });
+    mostrarPainel('entrar', p);
+  }
+  function mostrarPagamento(): void {
+    mostrarPainel(
+      'pagamento',
+      criarPainelPagamento({ aoVoltar: () => irPara('chat'), aoContinuar: () => irPara('chat') }),
+    );
+  }
+  function abrirPlanos(abridor: HTMLElement | null): void {
+    const dados = conta.dados;
+    if (!dados?.logada || !dados.conta) {
+      mostrarEntrar();
+      return;
+    }
+    abrirFolhaDePlanos({
+      raiz: janela,
+      planoAtual: dados.conta.plano,
+      abridor,
+      aoAbrirStripe: () => {
+        pagamento.iniciar();
+        mostrarPagamento();
+      },
+    });
+  }
+  registrarNavegacao({ abrirPlanos, entrar: () => mostrarEntrar() });
+
   function irPara(aba: Aba): void {
+    fecharPainel();
     atual = aba;
     for (const a of ORDEM) {
       const ativa = a === aba;
@@ -96,14 +169,19 @@ async function iniciar(): Promise<void> {
     }
   });
   window.addEventListener('focus', () => {
-    if (atual === 'chat') abaChat.focar();
-    else if (atual === 'conversa') abaConversa.focar();
+    if (!painel) {
+      if (atual === 'chat') abaChat.focar();
+      else if (atual === 'conversa') abaConversa.focar();
+    }
+    // Quem pagou na Stripe volta para cá: lê a conta de novo (a leitura só repete se a última já ficou velha).
+    if (pagamento.ativo) void pagamento.verificarAgora();
+    else void conta.atualizarSeVelho();
   });
 
   // ---- etiqueta discreta de voz ----
   let statusVoz: StatusVoz | null = null;
   const pintarRodape = () => {
-    rodape.textContent = textoEtiquetaVoz(statusVoz, player.motor) ?? '';
+    etiquetaVoz.textContent = textoEtiquetaVoz(statusVoz, player.motor) ?? '';
   };
   api.voz.aoMudarStatus((s) => {
     statusVoz = s;
@@ -113,11 +191,37 @@ async function iniciar(): Promise<void> {
   const config = await api.config.obter();
   if (config.ultimoMotorVoz) {
     // Mostra o último motor usado numa sessão anterior até a primeira fala desta.
-    rodape.textContent = textoEtiquetaVoz(null, config.ultimoMotorVoz) ?? '';
+    etiquetaVoz.textContent = textoEtiquetaVoz(null, config.ultimoMotorVoz) ?? '';
   }
 
-  await Promise.all([estado.iniciar(), palavras.iniciar(), prefs.iniciar()]);
+  // ---- conta: acesso do chat, contador de pedidos, sessão que acabou e telas pedidas por outras janelas ----
+  conta.aoMudar((e) => {
+    abaChat.definirAcesso(e.modo === 'sem-conta');
+    const texto = e.modo === 'conta' && e.conta ? textoContador(e.conta.plano, e.conta.uso) : null;
+    contador.textContent = texto ?? '';
+    contador.hidden = !texto;
+    if (!e.logada) {
+      fecharFolhaDePlanos();
+      pagamento.parar();
+      if (painel?.tipo === 'pagamento') irPara(atual);
+    }
+  });
+  conta.aoSessaoAcabar(() => {
+    if (conta.dados?.modo === 'sem-conta') mostrarEntrar(TEXTO_SESSAO_ACABOU);
+  });
+  // Quando o pagamento passa com o chat fora da tela de pagamento (a pessoa voltou ao chat), mostra o sucesso.
+  pagamento.aoMudar((fase) => {
+    if (fase === 'sucesso' && painel?.tipo !== 'pagamento') mostrarPagamento();
+  });
+  async function consumirTela(): Promise<void> {
+    const tela = await api.estado.telaChatPendente();
+    if (tela === 'entrar') mostrarEntrar();
+  }
+  api.estado.aoPedirTelaChat(() => void consumirTela());
+
+  await Promise.all([estado.iniciar(), palavras.iniciar(), prefs.iniciar(), conta.iniciar()]);
   irPara('chat');
+  await consumirTela();
 
   montada = true;
   // Chat criado pelo atalho já com texto copiado: o texto espera no main até a tela terminar de montar.

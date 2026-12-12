@@ -173,6 +173,9 @@
 }
 
 /* ===== Painel dentro da janela do chat (Entrar e Pagamento): ocupa a aba toda ===== */
+.entrar {
+  display: contents;
+}
 .painel {
   flex: 1;
   min-height: 0;
@@ -367,7 +370,15 @@
   flex-wrap: wrap;
 }
 
+/* Caixa de texto travada (sem conta): mais apagada, o texto "Entre para escrever" fica no placeholder. */
+.box.off {
+  opacity: 0.5;
+}
+
 /* ===== Contador de pedidos, no rodapé do chat ===== */
+.rodape .voz {
+  margin-left: auto;
+}
 .contador {
   font-size: 12px;
   color: var(--ink-2);
@@ -723,4 +734,21 @@
 .excluir-conta {
   align-self: flex-start;
   color: var(--ink-2);
+}
+
+/* ===== Preferências: pequenos ajustes do bloco Conta ===== */
+.corpo-conta {
+  display: contents;
+}
+.dica-conta {
+  margin-top: 4px;
+  font-size: 13px;
+}
+.nota-chave b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.titulo-planos {
+  font-size: 15px;
+  font-weight: 650;
 }

@@ -17,3 +17,10 @@ export interface EstadoAtualizacao {
 }
 
 export const SEM_ATUALIZACAO: EstadoAtualizacao = { tipo: 'nenhuma', versao: null, rotulo: null };
+
+/** Texto da faixa de aviso no chat. null = sem faixa (nenhuma versão nova). */
+export function textoDaFaixa(e: EstadoAtualizacao): { texto: string; botao: string } | null {
+  if (e.tipo === 'nenhuma' || !e.versao) return null;
+  if (e.tipo === 'baixar') return { texto: `Versão ${e.versao} disponível.`, botao: 'Baixar' };
+  return { texto: `Versão ${e.versao} pronta para instalar.`, botao: 'Reiniciar para atualizar' };
+}

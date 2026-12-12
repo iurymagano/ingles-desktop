@@ -1,3 +1,4 @@
+import { TEXTO_GRATIS_SEM_CARTAO } from '../../shared/conta-textos';
 import { segmentarCorrecao } from '../../shared/correcao';
 import type { ErroTutor, RespostaCorrecao, RespostaTutor } from '../../shared/tipos';
 import { api } from '../comum/api';
@@ -11,6 +12,7 @@ import { icone } from '../comum/icones';
 import { ajustarAlturaCaixa } from './caixa-texto';
 import { ERRO_DESCONHECIDO, blocoErro, pensando } from './erro';
 import { botaoMarcador } from './marcador';
+import { navegacao } from './navegacao';
 import { dicasDosTrechos, linhaTrecho } from './trecho';
 
 const SUGESTOES: ReadonlyArray<{ texto: string; idioma: string }> = [
@@ -40,6 +42,8 @@ export interface AbaChat {
   focar(): void;
   /** Traduz e explica este texto como se tivesse sido digitado (atalho global com texto copiado). */
   explicar(texto: string): void;
+  /** Sem conta e sem chave própria: mostra "Entre para usar o tutor" e trava a caixa de texto. */
+  definirAcesso(precisaEntrar: boolean): void;
 }
 
 export function criarAbaChat(): AbaChat {
@@ -47,9 +51,23 @@ export function criarAbaChat(): AbaChat {
   let proximo = 1;
   let ocupado = false;
   let modo: Modo = 'explicar';
+  let semAcesso = false;
 
   const feed = h('div', { class: 'feed', role: 'log', 'aria-live': 'polite', 'aria-label': 'Conversa' });
   const vazio = criarVazio((t) => void enviar(t));
+  const botaoEntrar = h('button', { class: 'btn primario g', type: 'button', onclick: () => navegacao.entrar() }, 'Entrar');
+  const precisaEntrar = h(
+    'div',
+    { class: 'empty', hidden: true },
+    h('div', null, h('h2', null, 'Entre para usar o tutor.'), h('p', null, `Crie sua conta com o e-mail. ${TEXTO_GRATIS_SEM_CARTAO}`)),
+    h(
+      'div',
+      { class: 'vazio-acoes' },
+      botaoEntrar,
+      h('button', { class: 'link', type: 'button', onclick: () => void api.estado.abrirPreferencias('chave') }, 'Usar minha chave da Anthropic'),
+    ),
+  );
+  const velocidade = linhaVelocidade();
   const caixa = h('textarea', {
     class: 'caixa-texto',
     rows: 1,
@@ -70,9 +88,7 @@ export function criarAbaChat(): AbaChat {
   const chipExplicar = botaoModo('Explicar', 'explicar');
   const chipCorrigir = botaoModo('Corrigir texto', 'corrigir');
   const chips = h('div', { class: 'modo' }, h('div', { class: 'tabs', role: 'radiogroup', 'aria-label': 'O que fazer com o texto' }, chipExplicar, chipCorrigir));
-  const el = h('section', { class: 'aba', id: 'aba-chat', role: 'tabpanel', 'aria-label': 'Chat' }, vazio, feed, chips, linhaVelocidade(), form);
-  feed.hidden = true;
-
+  const el = h('section', { class: 'aba', id: 'aba-chat', role: 'tabpanel', 'aria-label': 'Chat' }, vazio, precisaEntrar, feed, chips, velocidade, form);
   function definirModo(novo: Modo): void {
     modo = novo;
     const corrigir = novo === 'corrigir';
@@ -84,15 +100,37 @@ export function criarAbaChat(): AbaChat {
       chip.setAttribute('aria-checked', String(ativo));
     }
     caixa.setAttribute('maxlength', String(corrigir ? LIMITE_CORRECAO : LIMITE_ENTRADA));
-    caixa.setAttribute('placeholder', corrigir ? 'Cole aqui o texto em inglês para corrigir' : 'Digite uma frase em inglês ou português');
     caixa.setAttribute('aria-label', corrigir ? 'Texto para corrigir' : 'Frase para traduzir e explicar');
+    placeholder();
     ajustarAltura();
-    caixa.focus();
+    if (!semAcesso) caixa.focus();
   }
   definirModo('explicar');
 
+  function placeholder(): void {
+    const texto = semAcesso
+      ? 'Entre para escrever'
+      : modo === 'corrigir'
+        ? 'Cole aqui o texto em inglês para corrigir'
+        : 'Digite uma frase em inglês ou português';
+    caixa.setAttribute('placeholder', texto);
+  }
+
+  /** Qual das três coisas aparece: o bloco "Entre", as sugestões da primeira vez ou a conversa. */
+  function desenharTela(): void {
+    precisaEntrar.hidden = !semAcesso;
+    vazio.hidden = semAcesso || conversas.length > 0;
+    feed.hidden = semAcesso || conversas.length === 0;
+    chips.hidden = semAcesso;
+    velocidade.hidden = semAcesso;
+    form.classList.toggle('off', semAcesso);
+    caixa.disabled = semAcesso;
+    placeholder();
+  }
+  desenharTela();
+
   function atualizarEnvio(): void {
-    enviarBtn.disabled = ocupado || caixa.value.trim().length === 0;
+    enviarBtn.disabled = semAcesso || ocupado || caixa.value.trim().length === 0;
   }
 
   function ajustarAltura(): void {
@@ -119,11 +157,9 @@ export function criarAbaChat(): AbaChat {
     const tipo = modo;
     // Para corrigir, as quebras de linha do texto contam; para explicar, é uma frase só.
     const texto = tipo === 'corrigir' ? textoBruto.replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim() : textoBruto.replace(/\s+/g, ' ').trim();
-    if (!texto || ocupado) return;
+    if (!texto || ocupado || semAcesso) return;
     caixa.value = '';
     ajustarAltura();
-    vazio.hidden = true;
-    feed.hidden = false;
 
     const n = proximo++;
     const bolha = h('div', { class: tipo === 'corrigir' ? 'me longo' : 'me' }, texto);
@@ -131,6 +167,7 @@ export function criarAbaChat(): AbaChat {
     const c: Conversa = { n, tipo, entrada: texto, estado: 'carregando', bolha, resp };
     conversas.push(c);
     feed.append(bolha, resp);
+    desenharTela();
     await consultar(c);
   }
 
@@ -280,8 +317,19 @@ export function criarAbaChat(): AbaChat {
   atualizarEnvio();
   return {
     el,
-    focar: () => caixa.focus(),
+    focar: () => (semAcesso ? botaoEntrar : caixa).focus(),
+    definirAcesso: (precisa) => {
+      if (precisa === semAcesso) return;
+      semAcesso = precisa;
+      desenharTela();
+      atualizarEnvio();
+    },
     explicar: (texto) => {
+      // Sem acesso o texto não vai a lugar nenhum: o bloco "Entre" já está na tela.
+      if (semAcesso) {
+        botaoEntrar.focus();
+        return;
+      }
       // O atalho é sempre "explicar", mesmo que o chip tenha ficado em "Corrigir texto".
       if (modo !== 'explicar') definirModo('explicar');
       if (!ocupado) {

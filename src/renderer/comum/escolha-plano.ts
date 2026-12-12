@@ -75,7 +75,7 @@ export function criarEscolhaPlano(opcoes: OpcoesEscolhaPlano = {}): EscolhaPlano
   const botao = h('button', { class: 'btn primario g', type: 'button' });
   const nota = h('p', { class: 'dica', id: `plano-${n}-nota` });
   const falha = h('p', { class: 'cmsg falha', role: 'alert', hidden: true });
-  const rodapeBotao = h('div', { class: 'campo', style: 'gap:10px' }, botao, falha, nota);
+  const rodapeBotao = h('div', { class: 'campo' }, botao, falha, nota);
   const el = h('div', { class: 'escolha' }, grupoCiclo, opcoesEl, rodapeBotao);
 
   function desenharCiclo(): void {

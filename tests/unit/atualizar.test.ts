@@ -9,6 +9,7 @@ import {
   motivoDesligado,
 } from '../../src/main/atualizar';
 import { AutoUpdaterFalso } from '../../src/main/atualizar-falso';
+import { SEM_ATUALIZACAO, textoDaFaixa } from '../../src/shared/atualizacao';
 import type { EstadoAtualizacao } from '../../src/shared/atualizacao';
 
 beforeEach(() => vi.useFakeTimers());
@@ -193,5 +194,21 @@ describe('Atualizador: falhas e entradas ruins', () => {
     a.executar();
     expect(abertas).toEqual([]);
     expect(updater.instalacoes).toEqual([]);
+  });
+});
+
+describe('faixa de aviso de versão', () => {
+  it('no Mac diz que a versão está disponível e oferece Baixar', () => {
+    expect(textoDaFaixa({ tipo: 'baixar', versao: '1.4.0', rotulo: 'Baixar versão 1.4.0' })).toEqual({ texto: 'Versão 1.4.0 disponível.', botao: 'Baixar' });
+  });
+  it('no Windows e no Linux diz que está pronta e oferece Reiniciar para atualizar', () => {
+    expect(textoDaFaixa({ tipo: 'reiniciar', versao: '1.4.0', rotulo: 'x' })).toEqual({
+      texto: 'Versão 1.4.0 pronta para instalar.',
+      botao: 'Reiniciar para atualizar',
+    });
+  });
+  it('sem versão nova não mostra faixa', () => {
+    expect(textoDaFaixa(SEM_ATUALIZACAO)).toBeNull();
+    expect(textoDaFaixa({ tipo: 'baixar', versao: null, rotulo: null })).toBeNull();
   });
 });

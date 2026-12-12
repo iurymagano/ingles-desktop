@@ -260,3 +260,47 @@ export function notaDeAssinatura(plano: PlanoPago, ciclo: Ciclo): string {
 
 export const TEXTO_STRIPE_ABRIU = 'A Stripe abriu no navegador. Volte aqui quando terminar o pagamento.';
 export const TEXTO_STRIPE_FALHOU = 'Não deu para abrir a Stripe. Tente de novo.';
+
+/** Frase sobre o plano Grátis, igual no chat ("precisa entrar") e nas Preferências. */
+export const TEXTO_GRATIS_SEM_CARTAO = `O plano Grátis dá ${LIMITE_DIA_GRATIS} pedidos ao tutor por dia, sem cartão.`;
+
+// ---------- Preferências: bloco Conta ----------
+
+export const TEXTO_NAO_ENTROU = 'Você não entrou.';
+export const TEXTO_SEM_CONTA = `Entre para usar o tutor sem chave de API. ${TEXTO_GRATIS_SEM_CARTAO}`;
+export const TEXTO_SO_CHAVE = 'Você usa a sua chave da Anthropic.';
+export const TEXTO_SO_CHAVE_DICA = 'O tutor não tem limite do app. Entre se quiser usar o tutor do app, sem chave.';
+export const TEXTO_USANDO_CHAVE = 'Usando sua chave da Anthropic';
+export const TEXTO_USANDO_CHAVE_DICA = 'O tutor fala direto com a Anthropic, e os pedidos não contam no limite do plano.';
+export const TEXTO_BLOCO_CHAVE = 'Minha chave da Anthropic (avançado)';
+export const TEXTO_BLOCO_CHAVE_DICA =
+  'Com a sua chave o tutor fala direto com a Anthropic: sem conta e sem limite do app. O custo é seu. A chave fica criptografada neste computador.';
+export const TEXTO_GERENCIAR_DICA = 'Gerenciar assinatura abre a Stripe no navegador: trocar cartão, ver faturas e mudar de plano.';
+export const TEXTO_AINDA_PENDENTE = 'A Stripe ainda não confirmou. Tente de novo em instantes.';
+export const TEXTO_CANCELAR_FALHOU = 'Não deu para cancelar. Tente de novo.';
+export const TEXTO_EXCLUIR_FALHOU = 'Não deu para excluir a conta. Tente de novo.';
+export const TEXTO_SEM_LEITURA = 'Não deu para ler os dados da conta agora.';
+
+export const ROTULO_ACAO_ASSINATURA: Record<AcaoAssinatura, string> = {
+  assinar: 'Assinar',
+  'assinar-de-novo': 'Assinar de novo',
+  gerenciar: 'Gerenciar assinatura',
+  cancelar: 'Cancelar assinatura',
+  verificar: 'Verificar pagamento',
+};
+
+/** Confirmação de "Cancelar assinatura": título em negrito e o resto da frase. */
+export function textoDoCancelamento(plano: Plano, ateEm: string | null | undefined): { titulo: string; texto: string } {
+  const nome = nomeDoPlano(plano);
+  const data = dataNumerica(ateEm);
+  const ate = data ? `até ${data}` : 'até o fim do período pago';
+  return {
+    titulo: `Cancelar a assinatura do ${nome}?`,
+    texto: `Você mantém o acesso ao ${nome} ${ate}. Depois disso, volta para o Grátis e a Stripe não cobra de novo.`,
+  };
+}
+
+/** Confirmação de "Excluir conta". */
+export const TEXTO_EXCLUIR_TITULO = 'Excluir a sua conta?';
+export const TEXTO_EXCLUIR_TEXTO =
+  'Isso apaga o seu e-mail, o seu plano e o seu uso, e encerra a assinatura. Não há reembolso automático e não dá para desfazer.';

@@ -16,10 +16,16 @@ import {
   precoPorCiclo,
   reais,
   renovacaoDoMes,
+  ROTULO_ACAO_ASSINATURA,
+  TEXTO_BLOCO_CHAVE_DICA,
+  TEXTO_EXCLUIR_TEXTO,
+  TEXTO_GRATIS_SEM_CARTAO,
+  TEXTO_SEM_CONTA,
   rotuloAssinar,
   soDigitosDoCodigo,
   textoContador,
   textoDaAssinatura,
+  textoDoCancelamento,
   textoDeCobranca,
   textoDoLimiteDeDia,
   textoDoLimiteDeMes,
@@ -262,5 +268,28 @@ describe('escolha de plano', () => {
       'Cobrança de R$ 19,90 por mês. O pagamento abre no navegador, na Stripe. Você cancela quando quiser, em Preferências, e mantém o acesso até o fim do período pago.',
     );
     expect(notaDeAssinatura('fluente', 'anual')).toMatch(/^Cobrança de R\$ 399 por ano\. O pagamento abre/);
+  });
+});
+
+describe('Preferências: textos do bloco Conta', () => {
+  it('a confirmação de cancelar diz até quando vale o plano', () => {
+    expect(textoDoCancelamento('pro', '2027-01-05T03:00:00.000Z')).toEqual({
+      titulo: 'Cancelar a assinatura do Pro?',
+      texto: 'Você mantém o acesso ao Pro até 05/01/2027. Depois disso, volta para o Grátis e a Stripe não cobra de novo.',
+    });
+    expect(textoDoCancelamento('fluente', null).texto).toMatch(/^Você mantém o acesso ao Fluente até o fim do período pago\./);
+  });
+  it('todo botão da assinatura tem rótulo', () => {
+    const acoes = (['assinar', 'assinar-de-novo', 'gerenciar', 'cancelar', 'verificar'] as const).map((a) => ROTULO_ACAO_ASSINATURA[a]);
+    expect(acoes).toEqual(['Assinar', 'Assinar de novo', 'Gerenciar assinatura', 'Cancelar assinatura', 'Verificar pagamento']);
+  });
+  it('sem conta, o convite repete o limite do Grátis', () => {
+    expect(TEXTO_GRATIS_SEM_CARTAO).toBe('O plano Grátis dá 10 pedidos ao tutor por dia, sem cartão.');
+    expect(TEXTO_SEM_CONTA).toBe('Entre para usar o tutor sem chave de API. O plano Grátis dá 10 pedidos ao tutor por dia, sem cartão.');
+  });
+  it('a exclusão avisa que não há reembolso e que não dá para desfazer', () => {
+    expect(TEXTO_EXCLUIR_TEXTO).toMatch(/reembolso automático/);
+    expect(TEXTO_EXCLUIR_TEXTO).toMatch(/desfazer/);
+    expect(TEXTO_BLOCO_CHAVE_DICA).toMatch(/criptografada neste computador/);
   });
 });
