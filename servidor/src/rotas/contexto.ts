@@ -52,7 +52,7 @@ export function obterIp(c: Context, deps: Dependencias): string | null {
 }
 
 /** Hash de e-mail e IP para o limite de pedidos de código: o banco guarda por no máximo 1 hora e nunca vê o valor puro. */
-export function hashChave(deps: Dependencias, tipo: 'email' | 'ip' | 'entrar-email' | 'renovar-ip', valor: string): string {
+export function hashChave(deps: Dependencias, tipo: 'email' | 'ip' | 'entrar-par' | 'entrar-email' | 'entrar-ip' | 'renovar-ip', valor: string): string {
   return createHmac('sha256', deps.segredoHash).update(`${tipo}:${valor}`).digest('hex');
 }
 

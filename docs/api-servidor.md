@@ -17,10 +17,15 @@ O login é por um código de 6 dígitos enviado ao e-mail, pelo Supabase Auth, s
 1. `POST /v1/auth/codigo {email}` envia o código e responde `{enviado: true}`.
    - Para não revelar se o e-mail já tem conta, responde igual nos dois casos.
    - Limita os pedidos: no máximo 1 por minuto e 5 por hora por e-mail e por IP. Acima disso, responde 429 `muitas_tentativas`.
+   - Pedido aceito (código enviado) zera a contagem de códigos errados do par e-mail + IP de quem pediu, porque o código antigo deixou de valer. Pedido recusado pelo limite acima não zera nada, e os tetos por e-mail e por IP descritos em `/entrar` também não zeram.
    - **Toda resposta 429 `muitas_tentativas` traz o cabeçalho `Retry-After`**, com os segundos até poder tentar de novo (número inteiro, no mínimo 1). O app mostra a espera e deixa o botão desligado até lá.
 2. `POST /v1/auth/entrar {email, codigo}` responde `{sessao, conta}`.
    - Código errado ou vencido: 400 `codigo_invalido`.
-   - Depois de 5 códigos errados em 15 minutos para o mesmo e-mail, esse e-mail fica bloqueado por 15 minutos: 429 `muitas_tentativas` com `Retry-After`, mesmo que o código digitado seja o certo. Acertar o código zera a contagem. Só o código errado conta (formato inválido e falha do servidor não).
+   - Três limites de código errado valem ao mesmo tempo; estourado qualquer um, responde 429 `muitas_tentativas` com `Retry-After` (o maior prazo entre os que estão bloqueando), mesmo que o código digitado seja o certo:
+     1. **Par e-mail + IP:** 5 erros em 15 minutos bloqueiam aquele par por 15 minutos. Como o IP faz parte, quem erra o e-mail de outra pessoa a partir de outro lugar não a impede de entrar do IP dela.
+     2. **Só o e-mail:** 30 erros em 1 hora, vindos de qualquer IP, bloqueiam o e-mail por 1 hora.
+     3. **Só o IP:** 20 erros em 1 hora, somando todos os e-mails, bloqueiam o IP por 1 hora.
+   - Acertar o código zera só o par e-mail + IP; os tetos por e-mail e por IP seguem contando até a hora passar. Pedir um código novo (pedido aceito) também zera só o par. Só o código errado conta (formato inválido e falha do servidor não). Sem IP conhecido, o par vira "e-mail sem IP" (5 erros em 15 minutos) e o teto por IP não se aplica.
    - O primeiro login cria a conta no plano Grátis.
 3. `POST /v1/auth/renovar {tokenRenovacao}` responde `{sessao}`. O app renova perto de `expiraEm` e quando recebe 401. Depois de 10 tokens inválidos em 15 minutos vindos do mesmo IP, esse IP fica bloqueado por 15 minutos: 429 `muitas_tentativas` com `Retry-After`. Renovação com token bom não conta.
 4. `POST /v1/auth/sair` invalida o token de renovação.

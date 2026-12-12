@@ -56,6 +56,7 @@ export const MENSAGENS = {
   rotaInexistente: 'Endereço não encontrado.',
   muitosCodigosMinuto: 'Você pediu um código agora há pouco. Espere um minuto e tente de novo.',
   muitosCodigosErrados: 'Você errou o código vezes demais. Espere alguns minutos e peça um código novo.',
+  muitosCodigosErradosHora: 'Houve códigos errados demais por aqui. Tente de novo daqui a cerca de uma hora.',
   muitasRenovacoesInvalidas: 'Muitas tentativas com sessão inválida. Tente de novo daqui a alguns minutos.',
   muitosCodigosHora: 'Você pediu códigos demais. Tente de novo daqui a uma hora.',
 } as const;

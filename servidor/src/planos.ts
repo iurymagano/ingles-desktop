@@ -28,10 +28,15 @@ export const COTA_MODELO_AVANCADO = 600;
 export const LIMITE_CODIGO: LimitesCodigo = { porMinuto: 1, porHora: 5 };
 
 /**
- * Código de login errado: 5 erros em 15 minutos para o mesmo e-mail bloqueiam esse e-mail por 15 minutos.
- * Sem isso, um código de 6 dígitos poderia ser adivinhado aos poucos.
+ * Código de login errado, três limites ao mesmo tempo (sem eles um código de 6 dígitos poderia ser adivinhado aos poucos):
+ * - par e-mail + IP: 5 erros em 15 minutos bloqueiam aquele par por 15 minutos. É o limite do dia a dia e, por ser do par,
+ *   quem erra de outro lugar não trava a pessoa de verdade;
+ * - só e-mail, bem mais alto: 30 erros em 1 hora bloqueiam o e-mail por 1 hora (cobre quem troca de IP a cada tentativa);
+ * - só IP, somando todos os e-mails: 20 erros em 1 hora bloqueiam o IP por 1 hora (cobre quem testa vários e-mails).
  */
-export const LIMITE_FALHAS_ENTRAR: LimiteFalhas = { maximo: 5, janelaSegundos: 15 * 60, bloqueioSegundos: 15 * 60 };
+export const LIMITE_FALHAS_ENTRAR_PAR: LimiteFalhas = { maximo: 5, janelaSegundos: 15 * 60, bloqueioSegundos: 15 * 60 };
+export const LIMITE_FALHAS_ENTRAR_EMAIL: LimiteFalhas = { maximo: 30, janelaSegundos: 60 * 60, bloqueioSegundos: 60 * 60 };
+export const LIMITE_FALHAS_ENTRAR_IP: LimiteFalhas = { maximo: 20, janelaSegundos: 60 * 60, bloqueioSegundos: 60 * 60 };
 
 /** Renovação de sessão com token inválido: 10 erros em 15 minutos para o mesmo IP bloqueiam esse IP por 15 minutos. */
 export const LIMITE_FALHAS_RENOVAR: LimiteFalhas = { maximo: 10, janelaSegundos: 15 * 60, bloqueioSegundos: 15 * 60 };

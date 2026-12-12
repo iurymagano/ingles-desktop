@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { ErroServidor } from '../src/app-compartilhado';
-import { MINUTO, chamar, json, montar } from './ajudas';
+import { HORA, MINUTO, chamar, json, montar } from './ajudas';
 
 const errar = (t: ReturnType<typeof montar>, email = 'a@exemplo.com', ip?: string) =>
   chamar(t.app, 'POST', '/v1/auth/entrar', { corpo: { email, codigo: '111111' }, ...(ip ? { ip } : {}) });
-const acertar = (t: ReturnType<typeof montar>, email = 'a@exemplo.com') =>
-  chamar(t.app, 'POST', '/v1/auth/entrar', { corpo: { email, codigo: '000000' } });
+const acertar = (t: ReturnType<typeof montar>, email = 'a@exemplo.com', ip?: string) =>
+  chamar(t.app, 'POST', '/v1/auth/entrar', { corpo: { email, codigo: '000000' }, ...(ip ? { ip } : {}) });
+const pedirCodigo = (t: ReturnType<typeof montar>, email = 'a@exemplo.com', ip?: string) =>
+  chamar(t.app, 'POST', '/v1/auth/codigo', { corpo: { email }, ...(ip ? { ip } : {}) });
+const chavesGuardadas = (t: ReturnType<typeof montar>) => [...(t.banco as unknown as { falhas: Map<string, unknown> }).falhas.keys()];
 
-describe('código de login errado: 5 erros em 15 min bloqueiam o e-mail por 15 min', () => {
+describe('código de login errado: 5 erros em 15 min bloqueiam o par e-mail + IP por 15 min (aqui sem IP conhecido)', () => {
   it('as quatro primeiras tentativas erradas dão 400; a quinta já dá 429 com Retry-After de 15 min', async () => {
     const t = montar();
     for (let i = 0; i < 4; i++) {
@@ -59,11 +62,11 @@ describe('código de login errado: 5 erros em 15 min bloqueiam o e-mail por 15 m
     expect((await acertar(t)).status).toBe(200);
   });
 
-  it('o limite é por e-mail (sem maiúsculas nem espaços); outro e-mail não é afetado, mesmo do mesmo IP', async () => {
+  it('o e-mail conta sem maiúsculas nem espaços; outro e-mail não é afetado', async () => {
     const t = montar();
-    for (let i = 0; i < 5; i++) await errar(t, 'a@exemplo.com', '203.0.113.7');
+    for (let i = 0; i < 5; i++) await errar(t, 'a@exemplo.com');
     expect((await errar(t, '  A@Exemplo.com ')).status).toBe(429);
-    expect((await errar(t, 'b@exemplo.com', '203.0.113.7')).status).toBe(400);
+    expect((await errar(t, 'b@exemplo.com')).status).toBe(400);
     expect((await acertar(t, 'b@exemplo.com')).status).toBe(200);
   });
 
@@ -86,9 +89,201 @@ describe('código de login errado: 5 erros em 15 min bloqueiam o e-mail por 15 m
   it('o banco guarda só o hash do e-mail, nunca o valor', async () => {
     const t = montar();
     await errar(t, 'secreto@exemplo.com');
-    const guardado = JSON.stringify([...(t.banco as unknown as { falhas: Map<string, unknown> }).falhas.keys()]);
-    expect(guardado).not.toContain('secreto');
-    expect(guardado).toMatch(/^\["[0-9a-f]{64}"\]$/);
+    const chaves = chavesGuardadas(t);
+    expect(JSON.stringify(chaves)).not.toContain('secreto');
+    // Sem IP: o par (e-mail sem IP) e o teto por e-mail.
+    expect(chaves).toHaveLength(2);
+    for (const chave of chaves) expect(chave).toMatch(/^[0-9a-f]{64}$/);
+  });
+});
+
+describe('código de login errado com IP: par e-mail + IP, teto por e-mail e teto por IP', () => {
+  const IP = '203.0.113.7';
+  const outroIp = (i: number) => `198.51.100.${i + 1}`;
+  const outroEmail = (i: number) => `pessoa${i}@exemplo.com`;
+
+  it('par: 5 erros do mesmo e-mail e do mesmo IP bloqueiam esse par por 15 min (429, Retry-After 900, texto de alguns minutos)', async () => {
+    const t = montar();
+    for (let i = 0; i < 4; i++) expect((await errar(t, 'a@exemplo.com', IP)).status).toBe(400);
+    const quinta = await errar(t, 'a@exemplo.com', IP);
+    expect(quinta.status).toBe(429);
+    expect(quinta.headers.get('retry-after')).toBe('900');
+    expect((await json<ErroServidor>(quinta)).erro.mensagem).toContain('alguns minutos');
+
+    // Bloqueado, nem o código certo entra; passados os 15 min, entra.
+    const certo = await acertar(t, 'a@exemplo.com', IP);
+    expect(certo.status).toBe(429);
+    t.relogio.avancar(15 * MINUTO);
+    expect((await acertar(t, 'a@exemplo.com', IP)).status).toBe(200);
+  });
+
+  it('par: quem erra o e-mail de outra pessoa de outro IP não trava essa pessoa no IP dela', async () => {
+    const t = montar();
+    for (let i = 0; i < 5; i++) await errar(t, 'a@exemplo.com', '198.51.100.99');
+    // A pessoa de verdade, no IP dela, entra normalmente (e erra sem ser bloqueada).
+    expect((await errar(t, 'a@exemplo.com', IP)).status).toBe(400);
+    expect((await acertar(t, 'a@exemplo.com', IP)).status).toBe(200);
+    // O IP do atacante segue bloqueado para esse e-mail.
+    expect((await acertar(t, 'a@exemplo.com', '198.51.100.99')).status).toBe(429);
+  });
+
+  it('par: o mesmo IP com outro e-mail não é afetado pelo bloqueio do par', async () => {
+    const t = montar();
+    for (let i = 0; i < 5; i++) await errar(t, 'a@exemplo.com', IP);
+    expect((await errar(t, 'b@exemplo.com', IP)).status).toBe(400);
+    expect((await acertar(t, 'b@exemplo.com', IP)).status).toBe(200);
+  });
+
+  it('par: erros espalhados por mais de 15 min não somam; acertar zera o par', async () => {
+    const t = montar();
+    for (let i = 0; i < 4; i++) await errar(t, 'a@exemplo.com', IP);
+    t.relogio.avancar(16 * MINUTO);
+    for (let i = 0; i < 4; i++) expect((await errar(t, 'a@exemplo.com', IP)).status).toBe(400);
+    expect((await acertar(t, 'a@exemplo.com', IP)).status).toBe(200);
+    for (let i = 0; i < 4; i++) expect((await errar(t, 'a@exemplo.com', IP)).status).toBe(400);
+  });
+
+  it('teto por e-mail: 30 erros em 1 h, de IPs diferentes, bloqueiam o e-mail por 1 h (429, Retry-After 3600, texto de uma hora)', async () => {
+    const t = montar();
+    for (let i = 0; i < 29; i++) expect((await errar(t, 'a@exemplo.com', outroIp(i))).status).toBe(400);
+    const trinta = await errar(t, 'a@exemplo.com', outroIp(29));
+    expect(trinta.status).toBe(429);
+    expect(trinta.headers.get('retry-after')).toBe('3600');
+    expect((await json<ErroServidor>(trinta)).erro.mensagem).toContain('uma hora');
+
+    // De um IP novo, nem o código certo entra.
+    const certo = await acertar(t, 'a@exemplo.com', '192.0.2.50');
+    expect(certo.status).toBe(429);
+    expect(certo.headers.get('retry-after')).toBe('3600');
+    // Passada 1 h, volta.
+    t.relogio.avancar(HORA);
+    expect((await acertar(t, 'a@exemplo.com', '192.0.2.50')).status).toBe(200);
+  });
+
+  it('teto por e-mail: 29 erros não bloqueiam, e erros espalhados por mais de 1 h não somam', async () => {
+    const t = montar();
+    for (let i = 0; i < 29; i++) await errar(t, 'a@exemplo.com', outroIp(i));
+    expect((await acertar(t, 'a@exemplo.com', '192.0.2.50')).status).toBe(200);
+
+    const t2 = montar();
+    for (let i = 0; i < 29; i++) await errar(t2, 'a@exemplo.com', outroIp(i));
+    t2.relogio.avancar(HORA + MINUTO);
+    for (let i = 0; i < 29; i++) expect((await errar(t2, 'a@exemplo.com', outroIp(i))).status).toBe(400);
+  });
+
+  it('teto por IP: 20 erros em 1 h, somando e-mails diferentes, bloqueiam o IP por 1 h', async () => {
+    const t = montar();
+    for (let i = 0; i < 19; i++) expect((await errar(t, outroEmail(i), IP)).status).toBe(400);
+    const vinte = await errar(t, outroEmail(19), IP);
+    expect(vinte.status).toBe(429);
+    expect(vinte.headers.get('retry-after')).toBe('3600');
+    expect((await json<ErroServidor>(vinte)).erro.mensagem).toContain('uma hora');
+
+    // Do IP bloqueado nem um e-mail novo, com o código certo, entra; de outro IP entra.
+    expect((await acertar(t, 'novo@exemplo.com', IP)).status).toBe(429);
+    expect((await acertar(t, 'novo@exemplo.com', '192.0.2.50')).status).toBe(200);
+    t.relogio.avancar(HORA);
+    expect((await acertar(t, 'novo@exemplo.com', IP)).status).toBe(200);
+  });
+
+  it('teto por IP: 19 erros não bloqueiam, e erros espalhados por mais de 1 h não somam', async () => {
+    const t = montar();
+    for (let i = 0; i < 19; i++) await errar(t, outroEmail(i), IP);
+    expect((await acertar(t, 'novo@exemplo.com', IP)).status).toBe(200);
+
+    const t2 = montar();
+    for (let i = 0; i < 19; i++) await errar(t2, outroEmail(i), IP);
+    t2.relogio.avancar(HORA + MINUTO);
+    for (let i = 0; i < 19; i++) expect((await errar(t2, outroEmail(i), IP)).status).toBe(400);
+  });
+
+  it('acertar zera só o par: o teto por IP segue contando os erros de antes', async () => {
+    const t = montar();
+    for (let i = 0; i < 4; i++) await errar(t, 'a@exemplo.com', IP);
+    expect((await acertar(t, 'a@exemplo.com', IP)).status).toBe(200);
+    // Par zerado: mais 4 erros do mesmo par não bloqueiam (total do IP: 8).
+    for (let i = 0; i < 4; i++) expect((await errar(t, 'a@exemplo.com', IP)).status).toBe(400);
+    // Faltam 12 para os 20 do IP; com e-mails novos só o teto por IP pode bloquear.
+    for (let i = 0; i < 11; i++) expect((await errar(t, outroEmail(i), IP)).status).toBe(400);
+    expect((await errar(t, outroEmail(11), IP)).status).toBe(429);
+  });
+
+  it('sem IP conhecido o teto por IP não se aplica (só o par e o teto por e-mail)', async () => {
+    const t = montar();
+    for (let i = 0; i < 25; i++) expect((await errar(t, outroEmail(i))).status).toBe(400);
+  });
+
+  it('o bloqueio do /entrar por IP não mexe em /renovar (limite próprio)', async () => {
+    const t = montar();
+    const login = await json<{ sessao: { tokenRenovacao: string } }>(await acertar(t, 'a@exemplo.com', '192.0.2.50'));
+    for (let i = 0; i < 20; i++) await errar(t, outroEmail(i), IP);
+    expect((await acertar(t, 'novo@exemplo.com', IP)).status).toBe(429);
+    const renovada = await chamar(t.app, 'POST', '/v1/auth/renovar', { corpo: { tokenRenovacao: login.sessao.tokenRenovacao }, ip: IP });
+    expect(renovada.status).toBe(200);
+  });
+
+  it('o banco guarda só hashes: nem o e-mail nem o IP aparecem nas três chaves', async () => {
+    const t = montar();
+    await errar(t, 'secreto@exemplo.com', IP);
+    const chaves = chavesGuardadas(t);
+    expect(chaves).toHaveLength(3);
+    expect(JSON.stringify(chaves)).not.toContain('secreto');
+    expect(JSON.stringify(chaves)).not.toContain(IP);
+    for (const chave of chaves) expect(chave).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  describe('pedir um código novo (aceito) zera a contagem do par e-mail + IP', () => {
+    it('quatro erros, código novo e mais quatro erros: nada bloqueia (sem o pedido, o quinto erro bloquearia)', async () => {
+      const t = montar();
+      for (let i = 0; i < 4; i++) await errar(t, 'a@exemplo.com', IP);
+      expect((await pedirCodigo(t, 'a@exemplo.com', IP)).status).toBe(200);
+      for (let i = 0; i < 4; i++) expect((await errar(t, 'a@exemplo.com', IP)).status).toBe(400);
+    });
+
+    it('par já bloqueado: o pedido aceito libera o par e o código novo entra', async () => {
+      const t = montar();
+      for (let i = 0; i < 5; i++) await errar(t, 'a@exemplo.com', IP);
+      expect((await acertar(t, 'a@exemplo.com', IP)).status).toBe(429);
+      expect((await pedirCodigo(t, 'a@exemplo.com', IP)).status).toBe(200);
+      expect((await acertar(t, 'a@exemplo.com', IP)).status).toBe(200);
+    });
+
+    it('pedido recusado pelo limite de códigos não zera nada', async () => {
+      const t = montar();
+      expect((await pedirCodigo(t, 'a@exemplo.com', IP)).status).toBe(200);
+      for (let i = 0; i < 4; i++) await errar(t, 'a@exemplo.com', IP);
+      expect((await pedirCodigo(t, 'a@exemplo.com', IP)).status).toBe(429); // 1 por minuto
+      expect((await errar(t, 'a@exemplo.com', IP)).status).toBe(429);
+    });
+
+    it('pedido de outro IP ou de outro e-mail não zera o par', async () => {
+      const t = montar();
+      for (let i = 0; i < 4; i++) await errar(t, 'a@exemplo.com', IP);
+      expect((await pedirCodigo(t, 'a@exemplo.com', '192.0.2.50')).status).toBe(200);
+      expect((await pedirCodigo(t, 'b@exemplo.com', IP)).status).toBe(200);
+      expect((await errar(t, 'a@exemplo.com', IP)).status).toBe(429);
+    });
+
+    it('não zera o teto por IP', async () => {
+      const t = montar();
+      for (let i = 0; i < 19; i++) await errar(t, outroEmail(i), IP);
+      expect((await pedirCodigo(t, outroEmail(0), IP)).status).toBe(200);
+      expect((await errar(t, outroEmail(19), IP)).status).toBe(429);
+    });
+
+    it('não zera o teto por e-mail', async () => {
+      const t = montar();
+      for (let i = 0; i < 29; i++) await errar(t, 'a@exemplo.com', outroIp(i));
+      expect((await pedirCodigo(t, 'a@exemplo.com', '192.0.2.50')).status).toBe(200);
+      expect((await errar(t, 'a@exemplo.com', outroIp(29))).status).toBe(429);
+    });
+
+    it('sem IP conhecido, o pedido zera o par "e-mail sem IP"', async () => {
+      const t = montar();
+      for (let i = 0; i < 4; i++) await errar(t);
+      expect((await pedirCodigo(t)).status).toBe(200);
+      for (let i = 0; i < 4; i++) expect((await errar(t)).status).toBe(400);
+    });
   });
 });
 
