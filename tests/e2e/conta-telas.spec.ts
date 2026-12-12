@@ -281,7 +281,7 @@ test('Preferências: pagamento atrasado avisa e põe "Gerenciar assinatura" em d
   const prefs = await abrirPreferencias();
   const bloco = prefs.locator('section.conta');
   await expect(bloco.getByText('Atrasada', { exact: true })).toBeVisible();
-  await expect(bloco.getByText(/A Stripe não conseguiu cobrar em 12\/01\/2027\. Atualize o cartão para manter o Pro\./)).toBeVisible();
+  await expect(bloco.getByText(/Pagamento não aprovado\. Seu plano segue até 12\/01; atualize o cartão\./)).toBeVisible();
   await expect(bloco.getByRole('button', { name: 'Gerenciar assinatura' })).toHaveClass(/primario/);
   await expect(bloco.getByRole('button', { name: 'Cancelar assinatura' })).toBeVisible();
 });

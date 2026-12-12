@@ -3,6 +3,7 @@ import type { Assinatura, Uso } from '../../src/shared/api-servidor';
 import {
   acoesDaAssinatura,
   cronometro,
+  dataDiaMes,
   dataNumerica,
   descricaoDoPlano,
   dataPorExtenso,
@@ -84,6 +85,8 @@ describe('datas no fuso de Brasília', () => {
   it('vira o dia pelo horário de Brasília, não pelo UTC', () => {
     // 02:00 UTC ainda é o dia anterior em Brasília (23:00).
     expect(dataNumerica('2027-01-06T02:00:00.000Z')).toBe('05/01/2027');
+    expect(dataDiaMes('2027-01-06T02:00:00.000Z')).toBe('05/01');
+    expect(dataDiaMes(null)).toBe('');
   });
   it('data vazia ou torta vira texto vazio', () => {
     expect(dataNumerica(null)).toBe('');
@@ -148,10 +151,11 @@ describe('assinatura em Preferências', () => {
     expect(t.selo).toEqual({ texto: 'Pendente', tom: 'neutro' });
     expect(t.texto).toBe('Pro anual. Aguardando a confirmação da Stripe.');
   });
-  it('atrasada avisa da data da falha e manda atualizar o cartão', () => {
+  it('atrasada diz até quando o plano segue (fim da carência) e manda atualizar o cartão, sem tratar a data como a da falha', () => {
     const t = textoDaAssinatura(assinatura({ status: 'atrasada', plano: 'fluente', ateEm: '2026-12-05T15:00:00.000Z' }));
     expect(t.selo).toEqual({ texto: 'Atrasada', tom: 'err' });
-    expect(t.texto).toBe('A Stripe não conseguiu cobrar em 05/12/2026. Atualize o cartão para manter o Fluente.');
+    expect(t.texto).toBe('Pagamento não aprovado. Seu plano segue até 05/12; atualize o cartão.');
+    expect(t.texto).not.toMatch(/cobrar em|2026/);
   });
   it('cancelada diz até quando continua', () => {
     const t = textoDaAssinatura(assinatura({ status: 'cancelada' }));
@@ -160,7 +164,7 @@ describe('assinatura em Preferências', () => {
   });
   it('sem data a frase não quebra', () => {
     expect(textoDaAssinatura(assinatura({ status: 'cancelada', ateEm: null })).texto).toContain('até o fim do período pago');
-    expect(textoDaAssinatura(assinatura({ status: 'atrasada', ateEm: null })).texto).toBe('A Stripe não conseguiu cobrar. Atualize o cartão para manter o Pro.');
+    expect(textoDaAssinatura(assinatura({ status: 'atrasada', ateEm: null })).texto).toBe('Pagamento não aprovado. Atualize o cartão para manter o Pro.');
   });
   it('botões por situação', () => {
     expect(acoesDaAssinatura(null)).toEqual([{ acao: 'assinar', principal: true }]);

@@ -39,6 +39,14 @@ export function dataNumerica(iso: string | null | undefined): string {
   return `${String(p.dia).padStart(2, '0')}/${String(p.mes).padStart(2, '0')}/${p.ano}`;
 }
 
+/** "05/01" (dia e mês de Brasília). Vazio se a data não existe. */
+export function dataDiaMes(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const p = partes(iso);
+  if (!p) return '';
+  return `${String(p.dia).padStart(2, '0')}/${String(p.mes).padStart(2, '0')}`;
+}
+
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
 /** "1º de janeiro", "5 de fevereiro". Vazio se a data não existe. */
@@ -110,6 +118,7 @@ export function textoDaAssinatura(a: Assinatura | null): TextoAssinatura {
   if (!a) return { selo: null, texto: 'Sem assinatura.' };
   const plano = nomeDoPlano(a.plano);
   const data = dataNumerica(a.ateEm);
+  const carencia = dataDiaMes(a.ateEm);
   switch (a.status) {
     case 'ativa':
       return { selo: { texto: 'Ativa', tom: 'ok' }, texto: data ? `Próxima cobrança em ${data}.` : 'Assinatura ativa.' };
@@ -118,9 +127,10 @@ export function textoDaAssinatura(a: Assinatura | null): TextoAssinatura {
     case 'atrasada':
       return {
         selo: { texto: 'Atrasada', tom: 'err' },
-        texto: data
-          ? `A Stripe não conseguiu cobrar em ${data}. Atualize o cartão para manter o ${plano}.`
-          : `A Stripe não conseguiu cobrar. Atualize o cartão para manter o ${plano}.`,
+        // `ateEm` de uma conta atrasada é o fim da carência, não o dia da falha: o texto fala do prazo, não da cobrança.
+        texto: carencia
+          ? `Pagamento não aprovado. Seu plano segue até ${carencia}; atualize o cartão.`
+          : `Pagamento não aprovado. Atualize o cartão para manter o ${plano}.`,
       };
     case 'cancelada':
       return {
