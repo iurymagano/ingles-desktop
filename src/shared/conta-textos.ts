@@ -113,15 +113,16 @@ export interface TextoAssinatura {
   texto: string;
 }
 
-/** true se o fim da carência (`ateEm`, um instante) já passou. Data ilegível: não passou. */
-function carenciaVencida(ateEm: string | null, hoje: Date): boolean {
+/** true se `ateEm` (fim da carência ou do período pago, um instante) já passou. Data ilegível: não passou. */
+function jaPassou(ateEm: string | null, hoje: Date): boolean {
   const fim = ateEm ? Date.parse(ateEm) : NaN;
   return Number.isFinite(fim) && fim <= hoje.getTime();
 }
 
 /**
  * Selo e frase da linha "Assinatura" de Preferências, por situação. `hoje` decide se a carência de uma conta atrasada
- * já acabou: o servidor devolve a conta ao Grátis nesse dia, então o texto deixa de dizer que o plano segue.
+ * ou o período pago de uma assinatura cancelada já acabou: o servidor devolve a conta ao Grátis nesse dia, então o texto
+ * deixa de dizer que o plano segue.
  */
 export function textoDaAssinatura(a: Assinatura | null, hoje: Date): TextoAssinatura {
   if (!a) return { selo: null, texto: 'Sem assinatura.' };
@@ -139,14 +140,18 @@ export function textoDaAssinatura(a: Assinatura | null, hoje: Date): TextoAssina
         // `ateEm` de uma conta atrasada é o fim da carência, não o dia da falha: o texto fala do prazo, não da cobrança.
         texto: !carencia
           ? `Pagamento não aprovado. Atualize o cartão para manter o ${plano}.`
-          : carenciaVencida(a.ateEm, hoje)
+          : jaPassou(a.ateEm, hoje)
             ? `Pagamento não aprovado. O prazo acabou em ${carencia} e você voltou para o Grátis; atualize o cartão para voltar ao ${plano}.`
             : `Pagamento não aprovado. Seu plano segue até ${carencia}; atualize o cartão.`,
       };
     case 'cancelada':
       return {
         selo: { texto: 'Cancelada', tom: 'neutro' },
-        texto: data ? `Você continua no ${plano} até ${data}. Depois disso, volta para o Grátis.` : `Você continua no ${plano} até o fim do período pago. Depois disso, volta para o Grátis.`,
+        texto: !data
+          ? `Você continua no ${plano} até o fim do período pago. Depois disso, volta para o Grátis.`
+          : jaPassou(a.ateEm, hoje)
+            ? `Seu ${plano} acabou em ${data} e você está no Grátis.`
+            : `Você continua no ${plano} até ${data}. Depois disso, volta para o Grátis.`,
       };
   }
 }

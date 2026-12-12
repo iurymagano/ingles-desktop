@@ -184,7 +184,7 @@ export async function iniciarServidorFalso(op: OpcoesServidorFalso = {}): Promis
     renovacoes: () => renovacoes,
     confirmarPagamento(p, c) {
       plano = p;
-      assinatura = { plano: p, ciclo: c, status: 'ativa', ateEm: '2027-01-12T12:00:00.000Z' };
+      assinatura = { plano: p, ciclo: c, status: 'ativa', ateEm: '2099-01-12T12:00:00.000Z' };
     },
     vencerTokenDeAcesso() {
       acessoValido = 'vencido';

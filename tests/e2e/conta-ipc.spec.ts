@@ -113,8 +113,8 @@ test('depois de pagar, voltar ao app mostra o plano novo; gerenciar abre o porta
 
   const cancelou = await ponte<{ ok: true; estado: EstadoConta; aviso: string }>('conta.cancelar');
   expect(cancelou.ok).toBe(true);
-  expect(cancelou.aviso).toBe('Assinatura cancelada. Você continua no plano Pro até 12 de janeiro de 2027.');
-  expect(cancelou.estado.conta?.assinatura).toMatchObject({ status: 'cancelada', ateEm: '2027-01-12T12:00:00.000Z' });
+  expect(cancelou.aviso).toBe('Assinatura cancelada. Você continua no plano Pro até 12 de janeiro de 2099.');
+  expect(cancelou.estado.conta?.assinatura).toMatchObject({ status: 'cancelada', ateEm: '2099-01-12T12:00:00.000Z' });
   expect(cancelou.estado.conta?.plano).toBe('pro'); // o acesso continua até a data
 });
 

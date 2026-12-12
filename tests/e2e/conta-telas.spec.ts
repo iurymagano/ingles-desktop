@@ -179,7 +179,7 @@ test('ver o plano, estourar o limite, assinar pela folha e acompanhar o pagament
   // A Stripe confirma (webhook): o app descobre sozinho e mostra o sucesso.
   servidor.confirmarPagamento('fluente', 'anual');
   await expect(s.chat.getByRole('heading', { name: 'Você agora é Fluente.' })).toBeVisible({ timeout: 15_000 });
-  await expect(s.chat.getByText('Seu plano anual está ativo. A próxima cobrança é em 12/01/2027.')).toBeVisible();
+  await expect(s.chat.getByText('Seu plano anual está ativo. A próxima cobrança é em 12/01/2099.')).toBeVisible();
   await s.chat.getByRole('button', { name: 'Continuar' }).click();
   await expect(s.chat.getByLabel('Frase para traduzir e explicar')).toBeFocused();
   // Plano pago: sem contador de pedidos do dia.
@@ -251,7 +251,7 @@ test('Preferências: assinatura ativa, gerenciar abre o portal e cancelar pede c
   const bloco = prefs.locator('section.conta');
 
   await expect(bloco.getByText('Ativa', { exact: true })).toBeVisible();
-  await expect(bloco.getByText('Próxima cobrança em 12/01/2027.')).toBeVisible();
+  await expect(bloco.getByText('Próxima cobrança em 12/01/2099.')).toBeVisible();
   await expect(bloco.getByText('Gerenciar assinatura abre a Stripe no navegador: trocar cartão, ver faturas e mudar de plano.')).toBeVisible();
 
   await bloco.getByRole('button', { name: 'Gerenciar assinatura' }).click();
@@ -260,7 +260,7 @@ test('Preferências: assinatura ativa, gerenciar abre o portal e cancelar pede c
   // Esc e "Manter o Pro" fecham a confirmação sem cancelar nada.
   await bloco.getByRole('button', { name: 'Cancelar assinatura' }).click();
   const confirma = bloco.getByRole('group', { name: /Cancelar a assinatura do Pro\?/ });
-  await expect(confirma).toContainText('Você mantém o acesso ao Pro até 12/01/2027. Depois disso, volta para o Grátis e a Stripe não cobra de novo.');
+  await expect(confirma).toContainText('Você mantém o acesso ao Pro até 12/01/2099. Depois disso, volta para o Grátis e a Stripe não cobra de novo.');
   await expect(confirma.getByRole('button', { name: 'Manter o Pro' })).toBeFocused();
   await prefs.keyboard.press('Escape');
   await expect(confirma).toBeHidden();
@@ -272,8 +272,8 @@ test('Preferências: assinatura ativa, gerenciar abre o portal e cancelar pede c
   await bloco.getByRole('button', { name: 'Cancelar assinatura' }).click();
   await confirma.getByRole('button', { name: 'Cancelar assinatura' }).click();
   await expect(bloco.getByText('Cancelada', { exact: true })).toBeVisible();
-  await expect(bloco.getByText('Você continua no Pro até 12/01/2027. Depois disso, volta para o Grátis.')).toBeVisible();
-  await expect(bloco.getByText(/Assinatura cancelada\. Você continua no plano Pro até 12 de janeiro de 2027\./)).toBeVisible();
+  await expect(bloco.getByText('Você continua no Pro até 12/01/2099. Depois disso, volta para o Grátis.')).toBeVisible();
+  await expect(bloco.getByText(/Assinatura cancelada\. Você continua no plano Pro até 12 de janeiro de 2099\./)).toBeVisible();
   await expect(bloco.getByRole('button', { name: 'Assinar de novo' })).toBeVisible();
   expect(servidor.chamadas.filter((c) => c.caminho === '/v1/assinatura/cancelar')).toHaveLength(1);
 });
@@ -305,6 +305,19 @@ test('Preferências: pagamento atrasado com a carência vencida diz que voltou p
   ).toBeVisible();
   await expect(bloco.getByText(/segue até/)).toHaveCount(0);
   await expect(bloco.getByRole('button', { name: 'Gerenciar assinatura' })).toHaveClass(/primario/);
+});
+
+test('Preferências: assinatura cancelada com o período vencido diz que o plano acabou e que a pessoa está no Grátis', async () => {
+  await abrir();
+  await entrarPelaTela();
+  servidor.confirmarPagamento('pro', 'mensal');
+  servidor.definirStatus('cancelada', '2020-01-12T12:00:00.000Z');
+  const prefs = await abrirPreferencias();
+  const bloco = prefs.locator('section.conta');
+  await expect(bloco.getByText('Cancelada', { exact: true })).toBeVisible();
+  await expect(bloco.getByText('Seu Pro acabou em 12/01/2020 e você está no Grátis.')).toBeVisible();
+  await expect(bloco.getByText(/Você continua no Pro/)).toHaveCount(0);
+  await expect(bloco.getByRole('button', { name: 'Assinar de novo' })).toHaveClass(/primario/);
 });
 
 test('Preferências: pagamento pendente oferece "Verificar pagamento"', async () => {

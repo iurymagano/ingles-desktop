@@ -176,10 +176,26 @@ describe('assinatura em Preferências', () => {
     const t = textoDaAssinatura(assinatura({ status: 'atrasada', ateEm: 'amanhã' }), HOJE);
     expect(t.texto).toBe('Pagamento não aprovado. Atualize o cartão para manter o Pro.');
   });
-  it('só a atrasada olha a data de hoje: ativa e cancelada seguem iguais mesmo com a data passada', () => {
+  it('só a atrasada e a cancelada olham a data de hoje: ativa e pendente seguem iguais mesmo com a data passada', () => {
     const passada = '2026-01-05T15:00:00.000Z';
     expect(textoDaAssinatura(assinatura({ status: 'ativa', ateEm: passada }), HOJE).texto).toBe('Próxima cobrança em 05/01/2026.');
     expect(textoDaAssinatura(assinatura({ status: 'pendente', ateEm: passada }), HOJE).texto).toBe('Pro mensal. Aguardando a confirmação da Stripe.');
+  });
+  it('cancelada com o período já vencido diz que o plano acabou e que a pessoa está no Grátis, sem prometer "continua"', () => {
+    const t = textoDaAssinatura(assinatura({ status: 'cancelada', plano: 'fluente', ateEm: '2026-12-05T15:00:00.000Z' }), HOJE);
+    expect(t.selo).toEqual({ texto: 'Cancelada', tom: 'neutro' });
+    expect(t.texto).toBe('Seu Fluente acabou em 05/12/2026 e você está no Grátis.');
+    expect(t.texto).not.toMatch(/continua|volta para o Grátis/);
+  });
+  it('cancelada: o fim do período vale como instante (antes da hora ainda continua; na hora ou depois, acabou)', () => {
+    const fim = '2026-12-12T18:00:00.000Z';
+    const antes = textoDaAssinatura(assinatura({ status: 'cancelada', ateEm: fim }), new Date('2026-12-12T17:59:59.000Z'));
+    expect(antes.texto).toBe('Você continua no Pro até 12/12/2026. Depois disso, volta para o Grátis.');
+    const depois = textoDaAssinatura(assinatura({ status: 'cancelada', ateEm: fim }), new Date('2026-12-12T18:00:00.000Z'));
+    expect(depois.texto).toBe('Seu Pro acabou em 12/12/2026 e você está no Grátis.');
+  });
+  it('cancelada com data ilegível não quebra nem diz que acabou', () => {
+    expect(textoDaAssinatura(assinatura({ status: 'cancelada', ateEm: 'amanhã' }), HOJE).texto).toContain('até o fim do período pago');
   });
   it('cancelada diz até quando continua', () => {
     const t = textoDaAssinatura(assinatura({ status: 'cancelada' }), HOJE);
