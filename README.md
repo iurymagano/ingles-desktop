@@ -242,8 +242,9 @@ Intel), Windows e Linux (AppImage) e sobe tudo num **rascunho** de release. Nada
 2. Ajuste a versão no `package.json` (ex.: `1.0.0`), faça commit e crie a tag igual, com `v` na frente:
    `git tag v1.0.0 && git push origin v1.0.0`. Se a tag e o `package.json` divergirem, o workflow para.
 3. Espere os jobs de montagem (Mac arm64, Mac Intel, Windows e Linux) e o `mac-publicar`. Cada montagem termina
-   abrindo o app empacotado em modo oculto (a "fumaça"). **Se algum ficar vermelho, não publique o rascunho**: os
-   arquivos do Windows e do Linux já foram enviados, mas o app pode não abrir, e o Mac só sobe se os dois Macs passarem.
+   abrindo o app empacotado em modo oculto (a "fumaça"), e só depois dela os arquivos sobem para o rascunho: Windows e
+   Linux sobem os próprios, e o Mac sobe junto, só se os dois Macs passarem. **Se algum job ficar vermelho, não
+   publique o rascunho**: o que já subiu de outro sistema é de um app que passou na fumaça, mas a versão fica incompleta.
 4. Em Releases, abra o rascunho, confira os arquivos e clique em **Publish release**. O atualizador do app só enxerga
    versões publicadas, nunca rascunhos.
 

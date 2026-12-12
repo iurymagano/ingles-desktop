@@ -1,7 +1,8 @@
 # Release: ao empurrar uma tag `v*` (ex.: v1.0.0), monta o app para Mac (arm64 e Intel), Windows e Linux e
 # sobe os arquivos num RASCUNHO de release no GitHub. Nada fica público sozinho: o Iury confere e publica à mão.
-# Os dois Macs não sobem direto: cada um guarda os arquivos e o job `mac-publicar` junta os dois `latest-mac.yml`
-# num só (os dois têm o mesmo nome e um apagaria o outro) e sobe tudo de uma vez.
+# Nada sobe antes da fumaça (o app empacotado abre e se fecha sozinho). Windows e Linux sobem os próprios arquivos
+# logo depois da fumaça deles. Os dois Macs não sobem direto: cada um guarda os arquivos e o job `mac-publicar`
+# junta os dois `latest-mac.yml` num só (os dois têm o mesmo nome e um apagaria o outro) e sobe tudo de uma vez.
 #
 # Antes da primeira release (Settings > Secrets and variables > Actions):
 #   - variável  INGLES_SERVIDOR_URL  endereço https do servidor da conta (obrigatória; vai para dentro do app)
@@ -149,11 +150,11 @@ jobs:
         if: matrix.plataforma == 'mac' && steps.assinatura.outputs.assinar != 'true'
         run: npx electron-builder ${{ matrix.args }} -c.mac.identity=null --publish never
 
-      - name: Empacotar e publicar
+      # Windows e Linux também só empacotam aqui (--publish never): subir antes da fumaça deixaria no rascunho um
+      # instalador que pode nem abrir. O envio vem depois da fumaça, no passo "Windows e Linux, subir para o rascunho".
+      - name: Windows e Linux, empacotar
         if: matrix.plataforma != 'mac'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx electron-builder ${{ matrix.args }} --publish always
+        run: npx electron-builder ${{ matrix.args }} --publish never
 
       # Fumaça: abre o app empacotado em modo oculto e confere que sobe, desenha o chat, carrega os módulos
       # nativos e se fecha sozinho (scripts/fumaca.cjs). Se ficar vermelho, NÃO publique o rascunho.
@@ -165,6 +166,36 @@ jobs:
       - name: Fumaça do app empacotado (Linux, tela virtual)
         if: matrix.plataforma == 'linux'
         run: xvfb-run -a node scripts/fumaca.cjs release
+
+      # Só sobe se a fumaça passou: instalador que não abre não chega ao rascunho. Windows: instalador, blockmap e
+      # latest.yml; Linux: AppImage e latest-linux.yml (o atualizador lê esses arquivos de latest*.yml).
+      - name: Windows e Linux, subir para o rascunho
+        if: matrix.plataforma != 'mac'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+          PLATAFORMA: ${{ matrix.plataforma }}
+        run: |
+          shopt -s nullglob
+          if [ "$PLATAFORMA" = "windows" ]; then
+            arquivos=(release/*.exe release/*.exe.blockmap release/latest.yml)
+            atualizador=release/latest.yml
+          else
+            arquivos=(release/*.AppImage release/*.AppImage.blockmap release/latest-linux.yml)
+            atualizador="release/latest-linux.yml"
+          fi
+          if [ ! -f "$atualizador" ] || [ "${#arquivos[@]}" -lt 2 ]; then
+            echo "::error::Faltam arquivos em release/ para subir ($PLATAFORMA)."
+            exit 1
+          fi
+          versao=$(node -p "require('js-yaml').load(require('fs').readFileSync('$atualizador', 'utf8')).version")
+          if [ "$TAG" != "v$versao" ]; then
+            echo "::error::O $atualizador é da versão $versao, mas a tag é $TAG."
+            exit 1
+          fi
+          gh release upload "$TAG" --repo "$REPO" --clobber "${arquivos[@]}"
 
       # Só guarda se a fumaça passou: Mac que não abre não chega à release.
       - name: Mac, guardar os arquivos para o job que junta
