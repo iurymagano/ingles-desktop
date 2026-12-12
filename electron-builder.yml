@@ -1,0 +1,94 @@
+# Empacotamento (electron-builder).
+# Assinatura no Mac: só quando os segredos da Apple existem (CSC_LINK, CSC_KEY_PASSWORD, APPLE_ID,
+# APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID). Sem eles o pacote sai sem assinatura, que é o caminho
+# normal hoje: o workflow de release e os scripts `pack`/`dist` passam `-c.mac.identity=null`, e o
+# macOS pede o "Abrir mesmo assim" na primeira abertura (explicado no site).
+appId: app.ingles-desktop
+# Nome do pacote em ASCII: no macOS, um app empacotado com "ê" no nome (e nos Helpers) fecha na
+# largada com SIGTRAP (testado com o Electron 45). O nome com acento aparece como nome de exibição.
+productName: Ingles Desktop
+copyright: Uso pessoal
+artifactName: ingles-desktop-${version}-${os}-${arch}.${ext}
+
+directories:
+  buildResources: build
+  output: release
+
+# O que entra no pacote: só o resultado do build e os ícones. Nada de .env, testes, fontes ou mapas.
+files:
+  - out/**
+  - package.json
+  - "!**/.env*"
+  - "!**/*.map"
+  - "!**/*.md"
+  # O onnxruntime-web (91 MB) é só para navegador; o Kokoro roda no Node com o onnxruntime-node.
+  - "!node_modules/onnxruntime-web/**"
+  - "!node_modules/onnxruntime-node/{README.md,script,dist/*.d.ts}"
+  # Do transformers.js só o pacote para Node serve (os de navegador e o WebAssembly pesam uns 25 MB).
+  - "!node_modules/@huggingface/transformers/dist/{ort-wasm*,transformers.js,transformers.min.js,transformers.web*}"
+
+# Ícones da bandeja ficam fora do asar: o Electron os lê como arquivos comuns.
+extraResources:
+  - from: resources
+    to: resources
+    filter:
+      - "*.png"
+
+# Binários nativos precisam existir de verdade no disco para serem carregados.
+asar: true
+asarUnpack:
+  - node_modules/onnxruntime-node/**
+  - node_modules/sharp/**
+  - node_modules/@img/**
+
+# O onnxruntime-node traz os binários de todos os sistemas; este gancho apaga os que não servem.
+afterPack: scripts/depois-de-empacotar.cjs
+
+mac:
+  category: public.app-category.education
+  icon: build/icon.png
+  # Runtime reforçado + permissões que o Electron e o onnxruntime precisam (build/entitlements.mac.plist).
+  # Só valem quando há assinatura; sem ela o electron-builder ignora.
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  # dmg para o primeiro download, zip para a atualização (o Squirrel.Mac exige os dois).
+  target:
+    - dmg
+    - zip
+  extendInfo:
+    CFBundleDisplayName: Inglês Desktop
+    # App de barra de menus: não aparece no Dock nem no seletor de apps.
+    LSUIElement: true
+    # Texto do pedido de permissão do microfone (treino de pronúncia). Sem ele o macOS nega sem perguntar.
+    NSMicrophoneUsageDescription: O Inglês Desktop usa o microfone só quando você toca no botão de treinar a pronúncia. O áudio é reconhecido no seu computador e não é enviado para a internet.
+dmg:
+  title: Ingles Desktop
+
+win:
+  icon: build/icon.png
+  target:
+    - nsis
+nsis:
+  shortcutName: Inglês Desktop
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+
+linux:
+  executableName: ingles-desktop
+  icon: build/icon.png
+  category: Education
+  maintainer: Iury Magano
+  target:
+    - AppImage
+    - deb
+
+# Atualização automática e publicação: GitHub Releases. A versão sai como rascunho (draft); o Iury
+# confere os arquivos e publica à mão. O electron-updater só enxerga versões já publicadas.
+publish:
+  provider: github
+  owner: iurymagano
+  repo: ingles-desktop
+  releaseType: draft

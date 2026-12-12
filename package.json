@@ -1,0 +1,50 @@
+{
+  "name": "ingles-desktop",
+  "productName": "Inglês Desktop",
+  "version": "0.1.0",
+  "description": "Tutor de inglês na barra de menus: escreva uma frase, entenda cada pedaço e ouça a pronúncia.",
+  "private": true,
+  "author": "Iury Magano",
+  "license": "UNLICENSED",
+  "main": "./out/main/index.js",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "typecheck": "tsc -p tsconfig.node.json --noEmit && tsc -p tsconfig.web.json --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:e2e": "npm run build && playwright test",
+    "test:e2e:servidor": "npm run build && playwright test --project=integracao",
+    "pack": "npm run build && electron-builder --mac --dir -c.mac.identity=null --publish never",
+    "dist": "npm run build && electron-builder -c.mac.identity=null --publish never",
+    "servidor:local": "npm --prefix servidor run local",
+    "servidor:test": "npm --prefix servidor run test"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
+    "@huggingface/transformers": "^3.8.1",
+    "dotenv": "^18.0.10",
+    "electron-updater": "^6.8.11",
+    "kokoro-js": "^1.2.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "eslint": "^10.16.0",
+    "js-yaml": "^4.3.3",
+    "sharp": "^0.34.5",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}

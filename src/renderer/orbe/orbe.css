@@ -1,0 +1,45 @@
+html,
+body,
+#app {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+}
+.orbe {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: rgba(18, 18, 20, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  cursor: pointer;
+  touch-action: none;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+.orbe:hover {
+  background: rgba(30, 30, 34, 0.72);
+}
+.orbe:active,
+.orbe.arrastando {
+  transform: scale(0.96);
+}
+.orbe .orbe-ic {
+  width: 26px;
+  height: 26px;
+}
+.orbe-ponto {
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px rgba(18, 18, 20, 0.8);
+}
+.orbe:focus-visible {
+  outline-offset: -3px;
+}

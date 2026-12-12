@@ -1,0 +1,278 @@
+/* Tokens e peças compartilhadas (escuro é o padrão). Valores do designer: telas/tokens.md */
+:root {
+  --bg: rgba(16, 16, 18, 0.6);
+  --bg-solido: #101012;
+  --surface: rgba(255, 255, 255, 0.06);
+  --surface-2: rgba(255, 255, 255, 0.1);
+  --line: rgba(255, 255, 255, 0.1);
+  --ink: #f4f4f5;
+  --ink-2: rgba(244, 244, 245, 0.68);
+  --accent: #f5933b;
+  --accent-ink: #1a0e02;
+  --accent-soft: rgba(245, 147, 59, 0.14);
+  --user: #233f76;
+  --danger: #ff8a7a;
+  --ok: #5bd68a;
+  --err: #ff6b5e;
+  --accent-hover: #f7a255;
+  --accent-line: rgba(245, 147, 59, 0.28);
+  --ok-soft: rgba(91, 214, 138, 0.16);
+  --err-soft: rgba(255, 107, 94, 0.16);
+  --sheet: #1a1a1e;
+  --r-win: 18px;
+  --r-bubble: 18px;
+  --r-ctl: 10px;
+  --fonte: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
+  color-scheme: dark;
+  font-family: var(--fonte);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+html,
+body {
+  height: 100%;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--fonte);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Como a janela fica translúcida em cada sistema (o main escolhe e avisa em data-material). */
+html[data-material='reserva'] {
+  --bg: rgba(16, 16, 18, 0.88);
+}
+html[data-material='acrylic'] {
+  --bg: rgba(16, 16, 18, 0.45);
+  --r-win: 0px;
+}
+html[data-material='solido'] {
+  --bg: var(--bg-solido);
+  --r-win: 0px;
+}
+
+/* O contêiner das telas precisa da altura da janela para o rodapé ficar embaixo. */
+#app {
+  height: 100%;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+}
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+svg.ic {
+  display: block;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Janela */
+.janela {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--r-win);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+html[data-material='vibrancy'] .janela {
+  box-shadow: none;
+}
+html[data-material='solido'] .janela {
+  border-color: transparent;
+}
+
+/* Botão de áudio: 26px (30px preenchido na frase inteira) */
+.au {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+  transition: background-color 0.12s ease, transform 0.12s ease;
+}
+.au:hover {
+  background: var(--surface-2);
+}
+.au:active {
+  transform: scale(0.94);
+}
+.au.grande {
+  width: 30px;
+  height: 30px;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.au.grande:hover {
+  background: #f7a255;
+}
+.au.tocando {
+  background: var(--accent);
+  color: var(--accent-ink);
+  animation: pulso 1.2s ease-in-out infinite;
+}
+.au.grande.tocando {
+  background: #f7a255;
+}
+@keyframes pulso {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(245, 147, 59, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(245, 147, 59, 0);
+  }
+}
+
+/* Marcador de salvar: 26px, ícone 16px; salvo = preenchido de laranja */
+.sv {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--ink-2);
+  transition: color 0.12s ease, background-color 0.12s ease;
+}
+.sv:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
+.sv.on {
+  color: var(--accent);
+}
+.sv.on svg.ic {
+  fill: var(--accent);
+}
+
+.sec {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+/* Interruptor */
+.sw-ui {
+  flex: none;
+  width: 30px;
+  height: 18px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.22);
+  position: relative;
+  transition: background-color 0.15s ease;
+}
+.sw-ui::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s ease;
+}
+[aria-checked='true'] > .sw-ui,
+.sw-ui.on {
+  background: var(--accent);
+}
+[aria-checked='true'] > .sw-ui::after,
+.sw-ui.on::after {
+  transform: translateX(12px);
+}
+
+/* Barra de rolagem discreta */
+::-webkit-scrollbar {
+  width: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 5px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.24);
+  background-clip: content-box;
+  border: 3px solid transparent;
+}
+
+.so-leitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.aviso {
+  position: fixed;
+  left: 50%;
+  bottom: 84px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 32px);
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(30, 30, 34, 0.96);
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  font-size: 12.5px;
+  line-height: 1.4;
+  text-align: center;
+  /* Acima do painel do microfone (z-index 30), para o aviso aparecer também lá. */
+  z-index: 40;
+}
