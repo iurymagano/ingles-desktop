@@ -17,7 +17,7 @@ O que entra:
 | Login | A pessoa entra no app com e-mail (link mágico) ou Google; o app guarda só um token no cofre do sistema | Supabase Auth ou similar |
 | Servidor (API) | Recebe o pedido do app, confere o token e o plano, aplica o limite diário, chama a IA com a chave guardada nele | Função serverless (Vercel, Cloudflare Workers) |
 | Banco | Contas, plano de cada uma e contagem de uso por dia | Postgres do Supabase |
-| Cobrança | Assinatura mensal/anual, Pix e cartão; avisa o servidor (webhook) quando a pessoa paga ou cancela | Stripe ou Mercado Pago (comparar taxas antes) |
+| Cobrança | Assinatura mensal/anual, Pix e cartão; avisa o servidor (webhook) quando a pessoa paga ou cancela | **Stripe** (decisão do Iury em 12/12, mesmo padrão do Bora Orçar); assinatura no cartão |
 
 Regras dos planos ficam no servidor, nunca no app (senão dá para burlar):
 - Grátis: 10 explicações por dia e conversa limitada.
@@ -42,20 +42,20 @@ Limites por sistema:
 
 | Sistema | Funciona? | O que precisa |
 |---|---|---|
-| macOS | Só com o app **assinado e notarizado** pela Apple; sem isso o macOS bloqueia a atualização | Conta Apple Developer (US$ 99/ano), certificado Developer ID e notarização no CI |
+| macOS | Só com o app **assinado e notarizado** pela Apple; sem isso o macOS bloqueia a atualização | **Decisão do Iury em 12/12: lançar sem assinar.** O app avisa a versão nova e abre a página de download; o CI já assina sozinho se um dia houver certificado (Apple Developer, US$ 99/ano) |
 | Windows | Funciona com o instalador NSIS. Sem assinatura, o SmartScreen avisa "app desconhecido" na instalação | Certificado de assinatura de código (recomendado; tem custo anual) |
 | Linux | Funciona no formato AppImage; nos pacotes .deb/.rpm a atualização é pelo gerenciador de pacotes | Nada pago |
 
 ## 3. Ordem sugerida
 
-1. Assinatura e notarização no Mac + atualização automática (sem isso, cada correção exige reinstalar à mão).
+1. Atualização automática (Windows e Linux sozinhos; Mac sem assinatura avisa e abre o download).
 2. Servidor com login e limite diário, ainda sem cobrança (beta fechado com a lista de espera).
 3. Cobrança do Pro.
 4. Publicar a página de divulgação com a lista de espera funcionando.
 
 ## Custos fixos estimados
 
-- Apple Developer: US$ 99/ano.
+- Apple Developer: US$ 99/ano, só se um dia decidir assinar o app do Mac (hoje não).
 - Certificado Windows: varia por emissor (pesquisar antes de comprar).
 - Servidor e banco: planos gratuitos aguentam o começo.
 - Taxa do meio de pagamento: em torno de 4 a 6% por cobrança (conferir na hora de escolher).
