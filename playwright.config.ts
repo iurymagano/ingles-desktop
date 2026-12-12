@@ -12,4 +12,10 @@ export default defineConfig({
   fullyParallel: false,
   reporter: [['list']],
   use: { trace: 'retain-on-failure' },
+  // Dois projetos: o `npx playwright test` roda os dois; `--project=integracao` roda só o app contra o servidor real
+  // em modo local (npm run test:e2e:servidor), e `--project=app` roda tudo menos ele.
+  projects: [
+    { name: 'app', testIgnore: /integracao-servidor\.spec\.ts/ },
+    { name: 'integracao', testMatch: /integracao-servidor\.spec\.ts/ },
+  ],
 });
