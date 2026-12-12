@@ -295,6 +295,33 @@ describe('ServicoConta: excluir a conta', () => {
     expect(m.cofre()).toBeNull();
   });
 
+  it('marca que a sessão acabou sozinha quando a renovação é recusada, e limpa ao entrar de novo', async () => {
+    const m = montar({
+      sessao: guardada(1, '2026-12-12T11:00:00.000Z'),
+      cliente: {
+        renovar: () => Promise.resolve(falha(http(401, 'nao_autenticado'))),
+        entrar: () => Promise.resolve(ok({ sessao: sessao(3, LONGE), conta: conta() })),
+      },
+    });
+    expect(m.servico.estado().sessaoAcabou).toBe(false);
+    await m.servico.atualizar();
+    expect(m.servico.estado()).toMatchObject({ logada: false, sessaoAcabou: true });
+    expect(m.estados.at(-1)).toMatchObject({ logada: false, sessaoAcabou: true });
+
+    await m.servico.entrar('ana@exemplo.com', '123456');
+    expect(m.servico.estado()).toMatchObject({ logada: true, sessaoAcabou: false });
+  });
+
+  it('sair e excluir a conta não contam como sessão que acabou', async () => {
+    const a = montar({ sessao: guardada(1) });
+    await a.servico.sair();
+    expect(a.servico.estado().sessaoAcabou).toBe(false);
+
+    const b = montar({ sessao: guardada(1), cliente: { excluir: () => Promise.resolve(ok(undefined)) } });
+    await b.servico.excluir();
+    expect(b.servico.estado().sessaoAcabou).toBe(false);
+  });
+
   it('renova o token antes se ele está para vencer', async () => {
     const excluir = vi.fn(() => Promise.resolve(ok(undefined)));
     const m = montar({

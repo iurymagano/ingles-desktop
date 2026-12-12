@@ -88,6 +88,8 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export class ServicoConta {
   private sessao: SessaoGuardada | null;
   private guardada = true;
+  /** A sessão caiu sozinha (o servidor recusou a renovação); vale até a pessoa entrar de novo. */
+  private expirou = false;
   private conta: Conta | null = null;
   private desatualizada = false;
   private espera: Espera | null = null;
@@ -123,6 +125,7 @@ export class ServicoConta {
       desatualizada: this.desatualizada,
       sessaoGuardada: this.guardada,
       aguardandoPagamento: this.esperaAtiva() !== null,
+      sessaoAcabou: this.expirou,
     };
   }
 
@@ -155,12 +158,15 @@ export class ServicoConta {
     registrarSegredo(sessao.tokenAcesso);
     registrarSegredo(sessao.tokenRenovacao);
     this.sessao = sessao;
+    this.expirou = false;
     this.guardada = this.d.armazem.guardar(sessao);
     this.emitir();
   }
 
-  private encerrar(): void {
+  /** `expirou`: a sessão caiu sem a pessoa pedir (renovação recusada); sair e excluir a conta não contam. */
+  private encerrar(expirou = false): void {
     this.sessao = null;
+    this.expirou = expirou;
     this.conta = null;
     this.espera = null;
     this.desatualizada = false;
@@ -196,7 +202,7 @@ export class ServicoConta {
     const f = r.falha;
     // O servidor recusou o token de renovação: a sessão acabou de verdade. Sem rede ou com o servidor fora, mantém.
     if (f.tipo === 'http' && (f.status === 400 || f.status === 401 || f.status === 403)) {
-      if (this.sessao === atual) this.encerrar();
+      if (this.sessao === atual) this.encerrar(true);
       return { ok: false, falha: { tipo: 'sessao-vencida' } };
     }
     return r;
@@ -223,7 +229,7 @@ export class ServicoConta {
     const segunda = await fn(this.d.cliente, nova.tokenAcesso);
     if (!segunda.ok && segunda.falha.tipo === 'http' && segunda.falha.status === 401) {
       // O token recém-renovado também foi recusado: não adianta insistir.
-      if (this.sessao === nova) this.encerrar();
+      if (this.sessao === nova) this.encerrar(true);
       return { ok: false, falha: { tipo: 'sessao-vencida' } };
     }
     return segunda;

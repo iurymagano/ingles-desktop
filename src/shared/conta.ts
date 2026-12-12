@@ -17,6 +17,8 @@ export interface EstadoConta {
   sessaoGuardada: boolean;
   /** true depois de abrir a página de pagamento, até o plano mudar (ou passar um tempo). */
   aguardandoPagamento: boolean;
+  /** true quando a sessão caiu sozinha (o servidor recusou a renovação). Sair e excluir a conta não contam. Volta a false ao entrar. */
+  sessaoAcabou: boolean;
 }
 
 export type CodigoErroConta =
