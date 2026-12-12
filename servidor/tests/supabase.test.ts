@@ -14,7 +14,7 @@ const erroAuth = (status: number | undefined, extra: Record<string, unknown> = {
 });
 
 function authCom(resposta: Record<string, unknown>) {
-  const cliente = { auth: { ...resposta, admin: { signOut: resposta.signOut } } } as unknown as SupabaseClient;
+  const cliente = { auth: { ...resposta, admin: { signOut: resposta.signOut, deleteUser: resposta.deleteUser } } } as unknown as SupabaseClient;
   return new AuthSupabase(cliente, () => cliente);
 }
 
@@ -77,6 +77,23 @@ describe('AuthSupabase', () => {
     await expect(fora.validar('t')).rejects.toThrow(/auth: conferir token falhou/);
   });
 
+  it('excluirUsuario apaga de verdade (sem "soft delete"); usuário que já sumiu (404) não é erro; falha do serviço propaga', async () => {
+    let chamado: unknown[] = [];
+    const ok = authCom({ deleteUser: async (...args: unknown[]) => ((chamado = args), { data: {}, error: null }) });
+    await ok.excluirUsuario('u1');
+    expect(chamado).toEqual(['u1', false]);
+
+    const jaSumiu = authCom({ deleteUser: async () => ({ data: {}, error: erroAuth(404) }) });
+    await expect(jaSumiu.excluirUsuario('u1')).resolves.toBeUndefined();
+
+    const fora = authCom({ deleteUser: async () => ({ data: {}, error: erroAuth(500) }) });
+    const erro = await fora.excluirUsuario('u1').catch((e) => e);
+    expect(erro).toBeInstanceOf(Error);
+    expect(erro).not.toBeInstanceOf(ErroApi);
+    expect(erro.message).toMatch(/^auth: excluir usuário falhou/);
+    expect(erro.message).not.toContain('pessoa@exemplo.com');
+  });
+
   it('renovar: refresh token ruim vira nao_autenticado', async () => {
     const ruim = authCom({ refreshSession: async () => ({ data: {}, error: erroAuth(400) }) });
     await expect(ruim.renovar('x')).rejects.toMatchObject({ codigo: 'nao_autenticado' });
@@ -108,6 +125,18 @@ describe('BancoSupabase', () => {
       expect(erro.message).toMatch(/^banco: .* falhou \(42501\)$/);
       expect(erro.message).not.toContain('pessoa@exemplo.com');
     }
+  });
+
+  it('excluirConta apaga a linha da conta (as assinaturas e contadores saem em cascata) e propaga erro', async () => {
+    const chamadas: unknown[][] = [];
+    const cadeia = {
+      delete: () => ({ eq: (...args: unknown[]) => (chamadas.push(args), Promise.resolve({ data: null, error: null })) }),
+    };
+    const banco = new BancoSupabase({ from: (tabela: string) => (chamadas.push([tabela]), cadeia) } as unknown as SupabaseClient);
+    await banco.excluirConta('c1');
+    expect(chamadas).toEqual([['contas'], ['id', 'c1']]);
+
+    await expect(bancoComErro().excluirConta('c1')).rejects.toThrow(/^banco: excluir conta falhou \(42501\)$/);
   });
 
   it('traduz as colunas e chama as funções SQL com os nomes e parâmetros certos', async () => {

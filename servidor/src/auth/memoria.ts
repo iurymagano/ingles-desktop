@@ -59,6 +59,15 @@ export class AuthMemoria implements Auth {
     return guardada.usuario;
   }
 
+  async excluirUsuario(id: string): Promise<void> {
+    for (const [email, usuario] of this.usuarios) if (usuario.id === id) this.usuarios.delete(email);
+    for (const [renovacao, guardada] of this.sessoes) {
+      if (guardada.usuario.id !== id) continue;
+      this.porAcesso.delete(guardada.tokenAcesso);
+      this.sessoes.delete(renovacao);
+    }
+  }
+
   async sair(tokenAcesso: string): Promise<void> {
     const renovacao = this.porAcesso.get(tokenAcesso);
     if (!renovacao) return;

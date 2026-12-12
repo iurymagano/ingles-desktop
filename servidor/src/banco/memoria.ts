@@ -42,6 +42,12 @@ export class BancoMemoria implements Banco {
     if (c) c.clienteCobrancaId = clienteCobrancaId;
   }
 
+  async excluirConta(id: string): Promise<void> {
+    this.contas.delete(id);
+    for (const [subId, a] of this.assinaturas) if (a.contaId === id) this.assinaturas.delete(subId);
+    for (const chave of this.uso.keys()) if (chave.startsWith(`${id}|`)) this.uso.delete(chave);
+  }
+
   async listarAssinaturas(contaId: string): Promise<RegistroAssinatura[]> {
     return [...this.assinaturas.values()].filter((a) => a.contaId === contaId).map((a) => ({ ...a }));
   }

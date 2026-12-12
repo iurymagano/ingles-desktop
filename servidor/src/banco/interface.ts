@@ -59,6 +59,8 @@ export interface Banco {
   buscarConta(id: string): Promise<RegistroConta | null>;
   buscarContaPorCliente(clienteCobrancaId: string): Promise<RegistroConta | null>;
   definirClienteCobranca(contaId: string, clienteCobrancaId: string): Promise<void>;
+  /** Apaga a conta e tudo o que guarda dela (assinaturas e contadores). Sem conta com esse id: não faz nada. */
+  excluirConta(id: string): Promise<void>;
 
   listarAssinaturas(contaId: string): Promise<RegistroAssinatura[]>;
   buscarAssinatura(id: string): Promise<RegistroAssinatura | null>;

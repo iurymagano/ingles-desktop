@@ -169,3 +169,57 @@ describe('checkout na Stripe', () => {
     });
   });
 });
+
+describe('encerrar o cliente na Stripe (excluir a conta)', () => {
+  function clienteComSessoesESubs(erros: { expirar?: number; cancelar?: number } = {}) {
+    const feito: string[] = [];
+    const falha = (statusCode: number) => Object.assign(new Error('falha'), { statusCode });
+    const falso = {
+      checkout: {
+        sessions: {
+          list: async (p: { customer?: string; status?: string }) => (feito.push(`listar sessões ${p.customer} ${p.status}`), { data: [{ id: 'cs_1' }, { id: 'cs_2' }] }),
+          expire: async (id: string) => {
+            feito.push(`fechar ${id}`);
+            if (erros.expirar && id === 'cs_1') throw falha(erros.expirar);
+            return {};
+          },
+        },
+      },
+      subscriptions: {
+        list: async (p: { customer?: string }) => (
+          feito.push(`listar assinaturas ${p.customer}`),
+          { data: [{ id: 'sub_1', status: 'active' }, { id: 'sub_2', status: 'past_due' }, { id: 'sub_3', status: 'canceled' }, { id: 'sub_4', status: 'incomplete_expired' }] }
+        ),
+        cancel: async (id: string) => {
+          feito.push(`cancelar ${id}`);
+          if (erros.cancelar && id === 'sub_1') throw falha(erros.cancelar);
+          return {};
+        },
+      },
+    } as unknown as ClienteStripe;
+    return { cobranca: new CobrancaStripe(falso, { produtos: PRODUTOS, segredoWebhook: SEGREDO }), feito };
+  }
+
+  it('fecha as páginas abertas ANTES de listar as assinaturas, e cancela só as que ainda valem', async () => {
+    const { cobranca, feito } = clienteComSessoesESubs();
+    expect(await cobranca.encerrarCliente('cus_1')).toBe(2);
+    expect(feito).toEqual([
+      'listar sessões cus_1 open',
+      'fechar cs_1',
+      'fechar cs_2',
+      'listar assinaturas cus_1',
+      'cancelar sub_1',
+      'cancelar sub_2',
+    ]);
+  });
+
+  it('página que já foi paga ou venceu (400) e assinatura que já sumiu (404) não são erro', async () => {
+    const { cobranca } = clienteComSessoesESubs({ expirar: 400, cancelar: 404 });
+    expect(await cobranca.encerrarCliente('cus_1')).toBe(1); // a sub_1 sumiu, só a sub_2 foi cancelada agora
+  });
+
+  it('outras falhas da Stripe propagam (a conta não pode ser apagada com a cobrança viva)', async () => {
+    await expect(clienteComSessoesESubs({ cancelar: 500 }).cobranca.encerrarCliente('cus_1')).rejects.toThrow('falha');
+    await expect(clienteComSessoesESubs({ expirar: 500 }).cobranca.encerrarCliente('cus_1')).rejects.toThrow('falha');
+  });
+});

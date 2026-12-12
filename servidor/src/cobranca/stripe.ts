@@ -16,6 +16,8 @@ export interface ClienteStripe {
   checkout: {
     sessions: {
       create(params: Stripe.Checkout.SessionCreateParams, opcoes?: Stripe.RequestOptions): Promise<{ url: string | null }>;
+      list(params: Stripe.Checkout.SessionListParams): Promise<{ data: Array<{ id: string }> }>;
+      expire(id: string): Promise<unknown>;
     };
   };
   billingPortal: {
@@ -24,6 +26,9 @@ export interface ClienteStripe {
   subscriptions: {
     retrieve(id: string): Promise<Stripe.Subscription>;
     update(id: string, params: Stripe.SubscriptionUpdateParams): Promise<Stripe.Subscription>;
+    list(params: Stripe.SubscriptionListParams): Promise<{ data: Array<{ id: string; status: string }> }>;
+    /** Cancela na hora (sem reembolso nem fatura final). */
+    cancel(id: string): Promise<unknown>;
   };
   webhooks: {
     constructEventAsync(corpo: string, cabecalho: string, segredo: string): Promise<Stripe.Event>;
@@ -60,6 +65,10 @@ export function mapearStatus(status: string, cancelamentoAgendado: boolean): Sta
     default: // incomplete, paused e o que vier de novo: sem acesso até o pagamento entrar
       return 'pendente';
   }
+}
+
+function statusHttp(erro: unknown): number | undefined {
+  return (erro as { statusCode?: number } | null)?.statusCode;
 }
 
 function iso(segundos: number | null | undefined): string | null {
@@ -208,7 +217,7 @@ export class CobrancaStripe implements Cobranca {
     try {
       return assinaturaDoStripe(await this.stripe.subscriptions.retrieve(id), this.opcoes.produtos);
     } catch (erro) {
-      if ((erro as { statusCode?: number } | null)?.statusCode === 404) return null;
+      if (statusHttp(erro) === 404) return null;
       throw erro;
     }
   }
@@ -218,6 +227,32 @@ export class CobrancaStripe implements Cobranca {
     const dados = assinaturaDoStripe(sub, this.opcoes.produtos);
     if (!dados) throw new Error('assinatura fora dos nossos planos');
     return dados;
+  }
+
+  async encerrarCliente(clienteId: string): Promise<number> {
+    // Primeiro as páginas de pagamento abertas: se uma for paga no meio do caminho, a assinatura
+    // nasce antes da listagem abaixo e é cancelada junto.
+    const abertas = await this.stripe.checkout.sessions.list({ customer: clienteId, status: 'open', limit: 100 });
+    for (const sessao of abertas.data) {
+      try {
+        await this.stripe.checkout.sessions.expire(sessao.id);
+      } catch (erro) {
+        if (statusHttp(erro) !== 400) throw erro; // 400: já foi paga ou já venceu, nada a fechar
+      }
+    }
+    // Sem `status`, a Stripe lista as que ainda não foram canceladas.
+    const assinaturas = await this.stripe.subscriptions.list({ customer: clienteId, limit: 100 });
+    let canceladas = 0;
+    for (const sub of assinaturas.data) {
+      if (sub.status === 'canceled' || sub.status === 'incomplete_expired') continue;
+      try {
+        await this.stripe.subscriptions.cancel(sub.id);
+        canceladas += 1;
+      } catch (erro) {
+        if (statusHttp(erro) !== 404) throw erro; // 404: já sumiu
+      }
+    }
+    return canceladas;
   }
 
   async lerEvento(corpoCru: string, assinatura: string | null): Promise<EventoCobranca> {

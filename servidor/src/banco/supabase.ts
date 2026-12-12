@@ -85,6 +85,11 @@ export class BancoSupabase implements Banco {
     );
   }
 
+  /** As assinaturas e os contadores saem junto (`on delete cascade`). Apagar o usuário no Auth já faz o mesmo; aqui garante. */
+  async excluirConta(id: string): Promise<void> {
+    this.conferir(await this.db.from('contas').delete().eq('id', id), 'excluir conta');
+  }
+
   async listarAssinaturas(contaId: string): Promise<RegistroAssinatura[]> {
     const linhas = this.conferir(
       await this.db.from('assinaturas').select('*').eq('conta_id', contaId).returns<LinhaAssinatura[]>(),

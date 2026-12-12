@@ -57,7 +57,17 @@ Só isto, no Supabase:
 
 ### Apagar uma conta
 
-Não há rota para isso no contrato; é manual. Primeiro cancele a assinatura da pessoa na Stripe (Dashboard > Customers) e, se for o caso, apague o cliente lá. Depois, no Supabase, em Authentication > Users, apague o usuário. Todas as linhas dele (conta, assinaturas e contadores) saem junto, porque as tabelas têm `on delete cascade`. Apagar só no Supabase não cancela a cobrança na Stripe.
+`DELETE /v1/conta` (autenticada) apaga a conta da própria pessoa. Na ordem:
+
+1. fecha as páginas de pagamento que tenham ficado abertas na Stripe e **cancela na hora** as assinaturas do cliente (sem reembolso automático; se quiser devolver o valor, faça no Dashboard da Stripe);
+2. apaga o usuário no Supabase Auth, e a conta, as assinaturas e os contadores saem junto, em cascata (`on delete cascade`);
+3. responde `{excluida: true}`.
+
+Se a Stripe falhar no passo 1, **nada é apagado** e a resposta é 503; a pessoa tenta de novo. Cada passo aguenta ser repetido.
+
+O que continua fora do servidor, de propósito: o cliente e o histórico de cobranças ficam na Stripe (obrigação fiscal). Se quiser apagar o cliente lá também, é no Dashboard, em Customers. Entrar de novo com o mesmo e-mail abre uma conta nova no Grátis, com o uso do dia zerado; isso é o preço de a exclusão ser de verdade.
+
+Para apagar à mão (por exemplo, a pedido por e-mail): cancele a assinatura na Stripe (Dashboard > Customers) e apague o usuário no Supabase, em Authentication > Users. Apagar só no Supabase não cancela a cobrança.
 
 ## Regras que valem a pena saber
 

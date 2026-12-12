@@ -19,4 +19,6 @@ export interface Auth {
   validar(tokenAcesso: string): Promise<UsuarioAuth | null>;
   /** Invalida a sessão (o token de renovação deixa de valer). */
   sair(tokenAcesso: string): Promise<void>;
+  /** Apaga o usuário e encerra todas as sessões dele. Usuário que já não existe: não faz nada. */
+  excluirUsuario(id: string): Promise<void>;
 }

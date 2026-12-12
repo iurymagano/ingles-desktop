@@ -72,6 +72,13 @@ export class AuthSupabase implements Auth {
     return data.user ? usuarioDe(data.user) : null;
   }
 
+  /** Apaga o usuário de verdade (não só marca): o e-mail some do Auth e as tabelas da conta saem em cascata. */
+  async excluirUsuario(id: string): Promise<void> {
+    const { error } = await this.admin.auth.admin.deleteUser(id, false);
+    // 404: o usuário já não existe (um pedido anterior apagou e falhou depois); o resultado é o mesmo.
+    if (error && error.status !== 404) throw semDados('excluir usuário', error);
+  }
+
   async sair(tokenAcesso: string): Promise<void> {
     const { error } = await this.admin.auth.admin.signOut(tokenAcesso, 'local');
     if (error && !ehErroDoPedido(error)) throw semDados('encerrar sessão', error);

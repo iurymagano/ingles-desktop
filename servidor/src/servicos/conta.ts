@@ -18,3 +18,16 @@ export async function montarConta(deps: Dependencias, conta: RegistroConta): Pro
     tutorAvancado: tutorAvancadoDisponivel(plano, mes),
   };
 }
+
+/**
+ * Exclui a conta (LGPD): cancela já a assinatura no meio de pagamento, apaga o usuário no login (as
+ * linhas dele no banco saem em cascata) e confere o banco. A ordem importa: se o pagamento não puder
+ * ser encerrado, a conta fica de pé e o erro volta, para a pessoa tentar de novo, em vez de apagar o
+ * acesso e seguir cobrando. Cada passo aguenta ser repetido.
+ */
+export async function excluirConta(deps: Dependencias, conta: RegistroConta): Promise<void> {
+  const canceladas = conta.clienteCobrancaId ? await deps.cobranca.encerrarCliente(conta.clienteCobrancaId) : 0;
+  await deps.auth.excluirUsuario(conta.id);
+  await deps.banco.excluirConta(conta.id);
+  deps.log('info', 'conta_excluida', { assinaturasCanceladas: canceladas });
+}

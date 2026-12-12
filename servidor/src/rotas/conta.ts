@@ -5,6 +5,7 @@ import {
   ROTAS,
   type RespostaConversar,
   type RespostaCorrigir,
+  type RespostaExcluirConta,
   type RespostaExplicar,
   normalizarEntrada,
   normalizarPedidoConversa,
@@ -12,7 +13,7 @@ import {
 } from '../app-compartilhado';
 import type { Dependencias } from '../deps';
 import { ErroApi } from '../erros';
-import { montarConta } from '../servicos/conta';
+import { excluirConta, montarConta } from '../servicos/conta';
 import { executarPedido } from '../servicos/tutor';
 import { type Ambiente, exigirLogin, lerJson } from './contexto';
 
@@ -20,6 +21,12 @@ export function rotasConta(app: Hono<Ambiente>, deps: Dependencias): void {
   const login = exigirLogin(deps);
 
   app.get(ROTAS.conta.caminho, login, async (c) => c.json(await montarConta(deps, c.get('conta'))));
+
+  app.delete(ROTAS.excluirConta.caminho, login, async (c) => {
+    await excluirConta(deps, c.get('conta'));
+    const corpo: RespostaExcluirConta = { excluida: true };
+    return c.json(corpo);
+  });
 
   // Entrada inválida responde 400 ANTES de contar o pedido.
   app.post(ROTAS.explicar.caminho, login, async (c) => {

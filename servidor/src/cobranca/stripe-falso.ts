@@ -13,6 +13,8 @@ interface CheckoutLocal {
   ciclo: Ciclo;
   urlSucesso: string;
   aprovado: boolean;
+  /** Fechada antes de ser paga (a pessoa excluiu a conta no meio do pagamento). */
+  expirado: boolean;
 }
 
 /** Um aviso pronto para entregar ao webhook, assinado como a Stripe assina. */
@@ -78,8 +80,21 @@ export class StripeFalso implements ClienteStripe {
           ciclo: item?.recurring?.interval === 'year' ? 'anual' : 'mensal',
           urlSucesso: params.success_url ?? '',
           aprovado: false,
+          expirado: false,
         });
         return { url: `${this.urlBase}/local/pagar/${id}` };
+      },
+      list: async (params) => ({
+        data: [...this.checkouts.values()]
+          .filter((c) => c.clienteId === params.customer && (params.status !== 'open' || (!c.aprovado && !c.expirado)))
+          .map((c) => ({ id: c.id })),
+      }),
+      expire: async (id) => {
+        const c = this.checkouts.get(id);
+        if (!c) throw Object.assign(new Error('No such checkout session'), { statusCode: 404 });
+        if (c.aprovado || c.expirado) throw Object.assign(new Error('Only open sessions can be expired'), { statusCode: 400 });
+        c.expirado = true;
+        return { id };
       },
     },
   };
@@ -93,6 +108,18 @@ export class StripeFalso implements ClienteStripe {
     update: async (id, params) => {
       const sub = this.achar(id);
       if (params.cancel_at_period_end !== undefined) sub.cancel_at_period_end = params.cancel_at_period_end;
+      return this.ler(id);
+    },
+    list: async (params) => ({
+      data: [...this.assinaturas.values()]
+        .filter((s) => s.customer === params.customer && s.status !== 'canceled')
+        .map((s) => ({ id: s.id, status: s.status })),
+    }),
+    cancel: async (id) => {
+      const sub = this.achar(id);
+      sub.status = 'canceled';
+      sub.canceled_at = this.segundos();
+      sub.ended_at = this.segundos();
       return this.ler(id);
     },
   };
@@ -129,7 +156,7 @@ export class StripeFalso implements ClienteStripe {
   /** O cliente pagou: cria a assinatura e devolve o aviso `checkout.session.completed`. null: checkout desconhecido. */
   aprovarCheckout(id: string): (AvisoAssinado & { urlSucesso: string }) | null {
     const c = this.checkouts.get(id);
-    if (!c) return null;
+    if (!c || c.expirado) return null;
     if (!c.aprovado) {
       c.aprovado = true;
       const fim = this.agora();

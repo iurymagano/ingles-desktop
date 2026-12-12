@@ -49,6 +49,12 @@ export interface Cobranca {
   buscarAssinatura(id: string): Promise<DadosAssinatura | null>;
   /** Cancela no fim do período já pago: o acesso segue até `ateEm`. */
   cancelarNoFimDoPeriodo(id: string): Promise<DadosAssinatura>;
+  /**
+   * Encerra na hora tudo o que o cliente tem no meio de pagamento: fecha as páginas de pagamento ainda
+   * abertas e cancela as assinaturas (sem reembolso automático). Devolve quantas assinaturas cancelou.
+   * Usado ao excluir a conta; rodar de novo, depois de pronto, não faz nada.
+   */
+  encerrarCliente(clienteId: string): Promise<number>;
   /** Confere a assinatura do aviso contra o CORPO CRU recebido e devolve o evento. Lança ErroAvisoInvalido. */
   lerEvento(corpoCru: string, assinatura: string | null): Promise<EventoCobranca>;
 }
