@@ -4,7 +4,7 @@ import { CANAL } from '../shared/canais';
 import { MAX_AMOSTRAS_FALA } from '../shared/audio-pcm';
 import type { ResultadoAtalho } from '../shared/atalho';
 import type { EstadoAtualizacao } from '../shared/atualizacao';
-import { type ConfigPublica, type PermissaoMicrofone, type ResultadoSegredo, SECOES_PREFS, type Trecho } from '../shared/tipos';
+import { type ConfigPublica, type PermissaoMicrofone, type ResultadoSegredo, SECOES_PREFS, TELAS_CHAT, type Trecho } from '../shared/tipos';
 import type { ConfigMain } from './config';
 import type { ServicoConta } from './conta/servico';
 import type { ServicoFala } from './fala';
@@ -46,6 +46,7 @@ const CodigoSchema = z.string().max(20);
 const PlanoPagoSchema = z.enum(['pro', 'fluente']);
 const CicloSchema = z.enum(['mensal', 'anual']);
 const SecaoPrefsSchema = z.enum(SECOES_PREFS);
+const TelaChatSchema = z.enum(TELAS_CHAT);
 const CampoSchema = z.enum(['claude', 'fishChave', 'fishVoiceId']);
 const MotorSchema = z.enum(['kokoro', 'fish', 'sistema', 'say', 'spd-say', 'espeak-ng', 'powershell', 'falsa']);
 
@@ -89,6 +90,8 @@ export function registrarIpc({ janelas, config, palavras, voz, fala, conta, atua
   tratar(CANAL.estadoObter, () => janelas.estado());
   tratar(CANAL.estadoBolinha, (ligada: unknown) => janelas.definirBolinha(z.boolean().parse(ligada)));
   tratar(CANAL.chatFechar, () => janelas.fecharChat());
+  tratar(CANAL.chatAbrir, (tela: unknown) => janelas.abrirChat(TelaChatSchema.optional().parse(tela)));
+  tratar(CANAL.chatTelaPendente, () => janelas.pegarTelaChat());
   tratar(CANAL.prefsAbrir, (secao: unknown) => janelas.abrirPreferencias(SecaoPrefsSchema.optional().parse(secao)));
   tratar(CANAL.prefsSecaoPendente, () => janelas.pegarSecaoPrefs());
 

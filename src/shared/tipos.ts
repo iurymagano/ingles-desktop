@@ -239,6 +239,10 @@ export interface ResultadoSegredo {
 export const SECOES_PREFS = ['chave'] as const;
 export type SecaoPrefs = (typeof SECOES_PREFS)[number];
 
+/** Telas que um pedido de fora (as Preferências, por exemplo) pode abrir dentro do chat. */
+export const TELAS_CHAT = ['entrar'] as const;
+export type TelaChat = (typeof TELAS_CHAT)[number];
+
 /** API exposta ao renderer pelo preload em `window.ingles`. */
 export interface ApiIngles {
   estado: {
@@ -246,6 +250,12 @@ export interface ApiIngles {
     aoMudar(cb: (e: EstadoApp) => void): () => void;
     definirBolinha(ligada: boolean): Promise<void>;
     fecharChat(): Promise<void>;
+    /** Traz o chat para a frente; `tela` já abre nele a tela pedida (hoje só o "Entrar"). */
+    abrirChat(tela?: TelaChat): Promise<void>;
+    /** Só no chat: a tela que o pedido de abrir deixou esperando (e limpa o pedido). */
+    telaChatPendente(): Promise<TelaChat | null>;
+    /** Só no chat: há um pedido novo de tela com a janela já aberta (busque com `telaChatPendente`). */
+    aoPedirTelaChat(cb: () => void): () => void;
     /** `secao` leva a pessoa direto a um bloco das Preferências (hoje só a chave própria da Anthropic). */
     abrirPreferencias(secao?: SecaoPrefs): Promise<void>;
     /** Só nas Preferências: a seção que o pedido de abrir deixou esperando (e limpa o pedido). */

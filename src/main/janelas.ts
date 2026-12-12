@@ -1,7 +1,7 @@
 import { release } from 'node:os';
 import { join } from 'node:path';
 import { BrowserWindow, type BrowserWindowConstructorOptions, type Rectangle, app, screen } from 'electron';
-import type { EstadoApp, MaterialJanela, SecaoPrefs } from '../shared/tipos';
+import type { EstadoApp, MaterialJanela, SecaoPrefs, TelaChat } from '../shared/tipos';
 import { CANAL } from '../shared/canais';
 import type { ConfigMain } from './config';
 import type { ArmazemJanelas } from './estado-janelas';
@@ -45,6 +45,8 @@ export class Janelas {
   private prefs: BrowserWindow | null = null;
   /** Seção que o último pedido de abrir as Preferências quer ver; a tela pega ao montar. */
   private secaoPrefs: SecaoPrefs | null = null;
+  /** Tela do chat que o último pedido quer ver (ex.: Entrar); o chat pega ao montar ou quando avisado. */
+  private telaChat: TelaChat | null = null;
   private saindo = false;
   private ouvintes = new Set<() => void>();
   private modoBolinhaAtual: boolean;
@@ -128,7 +130,13 @@ export class Janelas {
 
   // ---------- ações ----------
 
-  abrirChat(): void {
+  abrirChat(tela?: TelaChat): void {
+    if (tela) {
+      this.telaChat = tela;
+      const w = this.janelaChat;
+      // Chat ainda carregando: a tela pega o pedido ao montar. Já carregado: só um aviso para ele buscar.
+      if (w && !w.webContents.isLoading()) w.webContents.send(CANAL.chatIrPara);
+    }
     if (this.modoBolinhaAtual) {
       this.definirBolinha(false);
       return;
@@ -187,6 +195,13 @@ export class Janelas {
     w.destroy();
     if (visivel && !this.modoBolinhaAtual) this.mostrarChat();
     this.notificar();
+  }
+
+  /** A tela do chat que o pedido de abrir deixou esperando; pegar limpa o pedido. */
+  pegarTelaChat(): TelaChat | null {
+    const tela = this.telaChat;
+    this.telaChat = null;
+    return tela;
   }
 
   /** A seção que o pedido de abrir deixou esperando; pegar limpa o pedido. */
