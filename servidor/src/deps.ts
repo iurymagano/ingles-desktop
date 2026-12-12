@@ -15,7 +15,7 @@ export interface Dependencias {
   cobranca: Cobranca;
   log: Log;
   agora: () => Date;
-  /** Chave do hash de e-mail e IP no limite de pedidos de código. Nunca vai a log. */
+  /** Chave do hash de e-mail e IP nos limites anti-abuso (ANTIABUSO_SEGREDO em produção). Nunca vai a log. */
   segredoHash: string;
   /** Só no modo local: a página de pagamento falsa. */
   pagamentoLocal?: { aprovarCheckout(id: string): (AvisoAssinado & { urlSucesso: string }) | null };

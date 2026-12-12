@@ -49,7 +49,7 @@ INGLES_TUTOR=falso INGLES_VOZ=falsa INGLES_FALA=falsa npm run dev
 | `ANTHROPIC_API_KEY` | Chave da API do Claude. Tem prioridade sobre a salva nas Preferências. |
 | `AI_MODEL` | Modelo do tutor. Padrão: `claude-sonnet-5-5`. |
 | `FISH_API_KEY` e `FISH_VOICE_ID` | Voz da Fish Audio (só entra se os dois existirem). |
-| `INGLES_TUTOR=falso` | Respostas fixas, sem chamar o Claude. |
+| `INGLES_TUTOR=falso` | Respostas fixas, sem chamar o Claude. Só vale em dev (`npm run dev`) ou com `INGLES_TESTE=1`; o app instalado ignora. |
 | `INGLES_VOZ=falsa` | Áudio de teste, sem Kokoro, Fish nem voz do sistema. |
 | `INGLES_FALA=falsa` | Reconhecimento de fala de teste, sem Whisper nem modelo, e um microfone de mentira (um bipe) no lugar do real. |
 | `INGLES_FALA_TEXTO` | Com `INGLES_FALA=falsa`, o texto que o reconhecedor falso "ouve" (padrão: uma frase fixa). |

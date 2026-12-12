@@ -49,7 +49,7 @@ describe('pacote da Vercel', () => {
   });
 
   it('sem as variáveis de ambiente responde 503 em português e não vaza valores', async () => {
-    for (const nome of ['ANTHROPIC_API_KEY', 'SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_ANON_KEY', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'STRIPE_PRODUTO_PRO', 'STRIPE_PRODUTO_FLUENTE', 'URL_PUBLICA']) {
+    for (const nome of ['ANTHROPIC_API_KEY', 'SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_ANON_KEY', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'STRIPE_PRODUTO_PRO', 'STRIPE_PRODUTO_FLUENTE', 'URL_PUBLICA', 'ANTIABUSO_SEGREDO']) {
       delete process.env[nome];
     }
     const base = await subir({}, 'sem-config');
@@ -70,6 +70,7 @@ describe('pacote da Vercel', () => {
         STRIPE_PRODUTO_PRO: 'prod_pro_de_teste',
         STRIPE_PRODUTO_FLUENTE: 'prod_fluente_de_teste',
         URL_PUBLICA: 'https://ingles.exemplo.test',
+        ANTIABUSO_SEGREDO: 'segredo-antiabuso-de-teste',
       },
       'com-config',
     );

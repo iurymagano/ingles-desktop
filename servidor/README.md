@@ -189,6 +189,7 @@ Se o ajuste de "arquivos fora do Root Directory" não existir ou não resolver, 
 | `STRIPE_PRODUTO_PRO` | sim | o `npm run catalogo` mostra (padrão `ingles_desktop_pro`) | Vercel |
 | `STRIPE_PRODUTO_FLUENTE` | sim | o `npm run catalogo` mostra (padrão `ingles_desktop_fluente`) | Vercel |
 | `URL_PUBLICA` | sim | o domínio do deploy, sem barra no fim | Vercel |
+| `ANTIABUSO_SEGREDO` | sim | você gera: `openssl rand -hex 32` | Vercel |
 | `SERVIDOR_MODO`, `PORTA` | só local | você | `.env` na sua máquina; a Vercel não usa |
 
 Todas as de produção vão só para a Vercel (e, se for testar a configuração, para o `.env` local, que o git ignora). Nenhuma delas vai para o app, para o repositório ou para um chat. O `.env.example` guarda apenas os nomes.

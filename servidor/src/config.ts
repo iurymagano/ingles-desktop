@@ -21,6 +21,8 @@ export interface ConfigProducao extends Config {
   stripeWebhookSecret: string;
   stripeProdutoPro: string;
   stripeProdutoFluente: string;
+  /** Chave do hash de e-mail e IP nos limites anti-abuso. Só serve a isso: não é a chave do Supabase. */
+  antiabusoSegredo: string;
 }
 
 export class ErroConfig extends Error {
@@ -51,6 +53,7 @@ const OBRIGATORIAS = [
   'STRIPE_PRODUTO_PRO',
   'STRIPE_PRODUTO_FLUENTE',
   'URL_PUBLICA',
+  'ANTIABUSO_SEGREDO',
 ] as const;
 
 /** Lê o ambiente de produção. Falta alguma variável: lança ErroConfig só com os NOMES que faltam, nunca valores. */
@@ -70,5 +73,6 @@ export function lerConfigProducao(env: Record<string, string | undefined>): Conf
     stripeWebhookSecret: v('STRIPE_WEBHOOK_SECRET'),
     stripeProdutoPro: v('STRIPE_PRODUTO_PRO'),
     stripeProdutoFluente: v('STRIPE_PRODUTO_FLUENTE'),
+    antiabusoSegredo: v('ANTIABUSO_SEGREDO'),
   };
 }

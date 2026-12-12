@@ -100,6 +100,7 @@ Os nomes ficam em `servidor/.env.example`, sem valores:
 - `ANTHROPIC_API_KEY`, `IA_MODELO_ECONOMICO`, `IA_MODELO_AVANCADO`
 - `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY`
 - `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRODUTO_PRO`, `STRIPE_PRODUTO_FLUENTE`
+- `ANTIABUSO_SEGREDO` (chave do hash de e-mail e IP nos limites anti-abuso; um valor só dela, gerado por você)
 - `URL_PUBLICA` (base do servidor, usada nas URLs de retorno)
 
 No app, a variável `INGLES_SERVIDOR_URL` troca o endereço do servidor; por padrão ele usa o de produção, definido no build.

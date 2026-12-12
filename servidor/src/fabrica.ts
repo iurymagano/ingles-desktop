@@ -56,6 +56,7 @@ export function criarDependenciasProducao(env: Record<string, string | undefined
     cfg.supabaseAnonKey,
     cfg.stripeSecretKey,
     cfg.stripeWebhookSecret,
+    cfg.antiabusoSegredo,
   ]) {
     registrarSegredo(segredo);
   }
@@ -75,6 +76,6 @@ export function criarDependenciasProducao(env: Record<string, string | undefined
     }),
     log,
     agora: () => new Date(),
-    segredoHash: cfg.supabaseServiceRoleKey,
+    segredoHash: cfg.antiabusoSegredo,
   };
 }
