@@ -48,6 +48,8 @@ export async function construir(saida: string): Promise<string> {
     legalComments: 'none',
     logLevel: 'warning',
     plugins: [pacotesDoServidor()],
+    // Reserva do plugin: o que ele não desviar também é procurado só no node_modules do servidor.
+    nodePaths: [join(RAIZ_SERVIDOR, 'node_modules')],
     // Alguns pacotes (CommonJS) usam require(); no formato ESM ele precisa ser criado.
     banner: { js: "import { createRequire as __criarRequire } from 'node:module';\nconst require = __criarRequire(import.meta.url);" },
   });
