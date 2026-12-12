@@ -1,5 +1,7 @@
 # Release: ao empurrar uma tag `v*` (ex.: v1.0.0), monta o app para Mac (arm64 e Intel), Windows e Linux e
 # sobe os arquivos num RASCUNHO de release no GitHub. Nada fica público sozinho: o Iury confere e publica à mão.
+# Os dois Macs não sobem direto: cada um guarda os arquivos e o job `mac-publicar` junta os dois `latest-mac.yml`
+# num só (os dois têm o mesmo nome e um apagaria o outro) e sobe tudo de uma vez.
 #
 # Antes da primeira release (Settings > Secrets and variables > Actions):
 #   - variável  INGLES_SERVIDOR_URL  endereço https do servidor da conta (obrigatória; vai para dentro do app)
@@ -56,12 +58,14 @@ jobs:
           - nome: Mac (Apple Silicon)
             os: macos-latest
             plataforma: mac
+            artefato: mac-arm64
             args: --mac --arm64
           # O sharp (usado pelo transformers.js) só instala o binário da arquitetura da máquina: o pacote Intel
           # precisa ser montado numa máquina Intel de verdade, por isso um runner próprio.
           - nome: Mac (Intel)
             os: macos-15-intel
             plataforma: mac
+            artefato: mac-x64
             args: --mac --x64
           - nome: Windows
             os: windows-latest
@@ -128,23 +132,22 @@ jobs:
             echo "Mac sem assinatura da Apple (sem os segredos)."
           fi
 
-      - name: Mac, empacotar e publicar com assinatura
+      # O Mac só empacota aqui (--publish never). Quem sobe os arquivos para a release é o job `mac-publicar`,
+      # que junta os dois latest-mac.yml.
+      - name: Mac, empacotar com assinatura
         if: matrix.plataforma == 'mac' && steps.assinatura.outputs.assinar == 'true'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: npx electron-builder ${{ matrix.args }} --publish always
+        run: npx electron-builder ${{ matrix.args }} --publish never
 
       # Sem os segredos o electron-builder não recebe nenhum deles e pula a assinatura de propósito.
-      - name: Mac, empacotar e publicar sem assinatura
+      - name: Mac, empacotar sem assinatura
         if: matrix.plataforma == 'mac' && steps.assinatura.outputs.assinar != 'true'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx electron-builder ${{ matrix.args }} -c.mac.identity=null --publish always
+        run: npx electron-builder ${{ matrix.args }} -c.mac.identity=null --publish never
 
       - name: Empacotar e publicar
         if: matrix.plataforma != 'mac'
@@ -162,3 +165,65 @@ jobs:
       - name: Fumaça do app empacotado (Linux, tela virtual)
         if: matrix.plataforma == 'linux'
         run: xvfb-run -a node scripts/fumaca.cjs release
+
+      # Só guarda se a fumaça passou: Mac que não abre não chega à release.
+      - name: Mac, guardar os arquivos para o job que junta
+        if: matrix.plataforma == 'mac'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artefato }}
+          path: |
+            release/*.dmg
+            release/*.dmg.blockmap
+            release/*.zip
+            release/*.zip.blockmap
+            release/latest-mac.yml
+          if-no-files-found: error
+          retention-days: 3
+
+  # Sobe o Mac para o rascunho com UM latest-mac.yml que lista as duas arquiteturas. Só roda se todos os jobs de
+  # montagem (e as fumaças) passaram; se algum falhar, o rascunho fica sem o Mac e não deve ser publicado.
+  mac-publicar:
+    name: Mac, juntar e subir para o rascunho
+    needs: montar
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # Só o js-yaml precisa existir; sem scripts para não baixar o Electron à toa.
+      - name: Instalar dependências
+        run: npm ci --ignore-scripts
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: mac-*
+          path: mac
+
+      - name: Juntar os latest-mac.yml
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          node scripts/juntar-latest-mac.cjs mac/latest-mac.yml mac/mac-arm64/latest-mac.yml mac/mac-x64/latest-mac.yml
+          versao=$(node -p "require('js-yaml').load(require('fs').readFileSync('mac/latest-mac.yml', 'utf8')).version")
+          if [ "$TAG" != "v$versao" ]; then
+            echo "::error::O latest-mac.yml é da versão $versao, mas a tag é $TAG."
+            exit 1
+          fi
+
+      - name: Subir os arquivos do Mac para o rascunho
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh release upload "$TAG" --repo "$REPO" --clobber \
+            mac/mac-arm64/*.dmg mac/mac-arm64/*.dmg.blockmap mac/mac-arm64/*.zip mac/mac-arm64/*.zip.blockmap \
+            mac/mac-x64/*.dmg mac/mac-x64/*.dmg.blockmap mac/mac-x64/*.zip mac/mac-x64/*.zip.blockmap \
+            mac/latest-mac.yml

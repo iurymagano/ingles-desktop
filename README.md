@@ -230,7 +230,7 @@ download) e `INGLES_RELATORIO_REAL=<arquivo.json>` grava os tempos e a nota.
   - **Mac sem assinatura:** só avisa. Mostra "Baixar versão X" na bandeja e no chat, e o clique abre
     `https://github.com/iurymagano/ingles-desktop/releases/latest`. O Squirrel.Mac não instala atualização de app não
     assinado. Quando o Mac passar a ser assinado, troque o modo do Mac para `completo` em `modoDaPlataforma`
-    (`src/main/atualizar.ts`) e veja a nota sobre o `latest-mac.yml` abaixo.
+    (`src/main/atualizar.ts`). O `latest-mac.yml` já sai com as duas arquiteturas (nota em "Publicar uma versão").
 
 ## Publicar uma versão
 
@@ -241,8 +241,9 @@ Intel), Windows e Linux (AppImage) e sobe tudo num **rascunho** de release. Nada
    endereço https do servidor da conta. Sem ela o workflow para antes de montar qualquer coisa.
 2. Ajuste a versão no `package.json` (ex.: `1.0.0`), faça commit e crie a tag igual, com `v` na frente:
    `git tag v1.0.0 && git push origin v1.0.0`. Se a tag e o `package.json` divergirem, o workflow para.
-3. Espere os quatro jobs. Cada um termina abrindo o app empacotado em modo oculto (a "fumaça"). **Se algum ficar
-   vermelho, não publique o rascunho**: os arquivos já foram enviados, mas o app pode não abrir.
+3. Espere os jobs de montagem (Mac arm64, Mac Intel, Windows e Linux) e o `mac-publicar`. Cada montagem termina
+   abrindo o app empacotado em modo oculto (a "fumaça"). **Se algum ficar vermelho, não publique o rascunho**: os
+   arquivos do Windows e do Linux já foram enviados, mas o app pode não abrir, e o Mac só sobe se os dois Macs passarem.
 4. Em Releases, abra o rascunho, confira os arquivos e clique em **Publish release**. O atualizador do app só enxerga
    versões publicadas, nunca rascunhos.
 
@@ -253,9 +254,10 @@ Para assinar e notarizar, cadastre os **cinco** segredos do repositório: `CSC_L
 Mac sai assinado (runtime reforçado, `build/entitlements.mac.plist`) e notarizado; com menos de cinco, sai sem assinatura.
 
 **Arm64 e Intel.** São dois jobs de Mac porque o `sharp` só instala o binário da arquitetura da máquina; o pacote
-universal não sai de um job só. Os dois sobem um `latest-mac.yml` e o último a terminar vence, então ele lista só
-uma das arquiteturas. Hoje isso não importa (o Mac só avisa que há versão nova). Ao ligar a atualização completa no
-Mac, junte os dois `latest-mac.yml` num só.
+universal não sai de um job só. Os dois geram um `latest-mac.yml` com o mesmo nome, e se subissem direto o último a
+terminar apagaria o outro. Por isso eles só empacotam e guardam os arquivos (depois da fumaça), e o job
+`mac-publicar` junta os dois yml num só (`scripts/juntar-latest-mac.cjs`, com a lista dos quatro arquivos) e sobe
+tudo para o rascunho de uma vez. O aviso de versão do Mac lê esse arquivo na release publicada mais recente.
 
 **Windows.** O instalador sai sem assinatura: o SmartScreen avisa na primeira vez ("Mais informações" > "Executar
 assim mesmo").
