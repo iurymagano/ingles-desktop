@@ -79,7 +79,7 @@ O servidor usa os mesmos prompts e validações do app: `montarParametros*`, `va
   - Novas tentativas de cobrança que também falham não estendem o prazo. Quando o pagamento normaliza, a conta volta ao plano e a contagem zera; uma falha nova depois disso abre outra carência de 7 dias.
   - Na `Assinatura` de uma conta atrasada, **`ateEm` é o fim da carência** (primeira falha + 7 dias), a data em que o plano volta ao Grátis. O app mostra "regularize até {ateEm}". Passada a data, `conta.plano` vem `gratis` e `assinatura.status` segue `atrasada`, para o app avisar e levar ao portal.
   - Quem está atrasado não abre um segundo checkout (400 `entrada_invalida`, a mensagem manda usar "Gerenciar assinatura"); o caminho é o portal, para trocar o cartão.
-- O preço vem de `PRECOS` (mesmo padrão do Bora Orçar: valor no código, ligado ao produto do catálogo pelas variáveis `STRIPE_PRODUTO_PRO` e `STRIPE_PRODUTO_FLUENTE`).
+- O valor vem de `PRECOS`, e o servidor cobra o preço do **catálogo da Stripe** achado pela chave de busca (`lookup_key`): `pro_mensal`, `pro_anual`, `fluente_mensal` ou `fluente_anual`. O script `npm run catalogo`, na pasta do servidor, cria e confere os produtos e preços a partir de `PRECOS` (o produto é o das variáveis `STRIPE_PRODUTO_PRO` e `STRIPE_PRODUTO_FLUENTE`). Se o preço faltar ou estiver diferente de `PRECOS`, o checkout não abre e a resposta é 503 `indisponivel`. Como os preços estão no catálogo, o portal do cliente pode trocar de plano entre eles.
 - O meio de pagamento fica atrás de uma interface (`servidor/src/cobranca/`).
 
 ## Modo local

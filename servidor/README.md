@@ -106,8 +106,36 @@ Nada abaixo foi feito por mim: criar conta, cobrar e publicar são com você. Fa
 
 Trabalhe primeiro em modo de teste (chave `sk_test_...`) e só repita tudo em modo real quando estiver tudo certo.
 
-1. Em Product catalog, crie dois produtos: **Pro** e **Fluente**. Copie o id de cada um (`prod_...`) para `STRIPE_PRODUTO_PRO` e `STRIPE_PRODUTO_FLUENTE`. Os valores cobrados vêm do código (`PRECOS` em `src/shared/api-servidor.ts`: Pro R$ 19,90 por mês ou R$ 149 por ano; Fluente R$ 49,90 por mês ou R$ 399 por ano), em reais.
-2. Em Developers > API keys, copie a chave secreta para `STRIPE_SECRET_KEY`.
+1. Em Developers > API keys (modo de teste), copie a chave secreta (`sk_test_...`) para `STRIPE_SECRET_KEY`, no `.env` desta pasta (o `.env` não vai para o git).
+2. **Catálogo (produtos e preços).** Na pasta `servidor/`, rode:
+
+   ```
+   npm run catalogo
+   ```
+
+   O script cria, se ainda não existirem, os produtos **Pro** e **Fluente** e os 4 preços, com os valores de `PRECOS` (`src/shared/api-servidor.ts`: Pro R$ 19,90 por mês ou R$ 149 por ano; Fluente R$ 49,90 por mês ou R$ 399 por ano, em reais). Depois mostra o que fez e as duas linhas para o ambiente:
+
+   ```
+   STRIPE_PRODUTO_PRO=ingles_desktop_pro
+   STRIPE_PRODUTO_FLUENTE=ingles_desktop_fluente
+   ```
+
+   Copie as duas para o `.env` e, mais tarde, para a Vercel. Se você já criou os produtos à mão no Dashboard, ponha o id deles (`prod_...`) em `STRIPE_PRODUTO_PRO` e `STRIPE_PRODUTO_FLUENTE` **antes** de rodar: o script usa esses produtos e só cria os preços. Um id que não existe na conta é recusado (quase sempre é engano de digitação ou chave de outro modo).
+
+   Os preços ganham uma chave de busca (`lookup_key`), e é por ela que o checkout acha o preço:
+
+   | Plano e ciclo | `lookup_key` | Valor |
+   | --- | --- | --- |
+   | Pro mensal | `pro_mensal` | R$ 19,90 por mês |
+   | Pro anual | `pro_anual` | R$ 149,00 por ano |
+   | Fluente mensal | `fluente_mensal` | R$ 49,90 por mês |
+   | Fluente anual | `fluente_anual` | R$ 399,00 por ano |
+
+   - Pode rodar de novo quando quiser: o que já está certo não muda.
+   - `npm run catalogo -- --conferir` só olha (não cria nada) e sai com erro se faltar algo ou estiver diferente.
+   - Se mudar um valor em `PRECOS`, o script avisa que o preço do catálogo ficou **diferente do contrato** e não mexe. Para trocar, rode `npm run catalogo -- --atualizar`: ele cria o preço novo e passa a chave para ele. Preço na Stripe não muda de valor; o antigo continua no catálogo, para quem já assina por ele seguir pagando o que combinou.
+   - A chave do modo real (`sk_live_...`) só é aceita com `--producao`. Sem isso o script recusa antes de falar com a Stripe. Quando for ao ar, rode de novo, com a chave real e `--producao`: modo de teste e modo real têm catálogos separados.
+   - O servidor confere o preço a cada checkout: se a `lookup_key` não existir, ou o valor, a moeda, o intervalo ou o produto não baterem com `PRECOS`, o checkout **não abre** (a pessoa vê "indisponível"), nada é cobrado e o log diz qual preço está errado. A cura é sempre rodar o script.
 3. Em Developers > Webhooks > Add endpoint, use a URL `https://SEU-DOMINIO/v1/webhooks/pagamento` (o domínio sai do passo 3) e marque estes 5 eventos:
    - `checkout.session.completed`
    - `customer.subscription.created`
@@ -117,9 +145,13 @@ Trabalhe primeiro em modo de teste (chave `sk_test_...`) e só repita tudo em mo
 
    Depois de criar, abra o endpoint e copie o segredo de assinatura (`whsec_...`) para `STRIPE_WEBHOOK_SECRET`. Sem ele, o servidor descarta todo aviso.
 4. **Portal do cliente:** em Settings > Billing > Customer portal, ligue o portal e **salve** a configuração (sem salvar, a Stripe recusa abrir o portal). Deixe ligados o cancelamento de assinatura, a troca de cartão e o histórico de faturas.
-5. Para o teste ponta a ponta com o app, use a CLI da Stripe só se quiser (`stripe listen --forward-to .../v1/webhooks/pagamento`); o modo local já cobre o fluxo sem ela.
 
-**Limitação que você precisa conhecer (preço no checkout).** O checkout cria o preço na hora (`price_data`, ligado ao produto Pro ou Fluente), em vez de apontar para um preço pronto do catálogo. É o jeito de manter o valor num lugar só, o código, mas tem um custo: no portal do cliente, **trocar de plano só funciona para preços que estejam no catálogo e na lista do portal**. Se você quiser que a pessoa troque Pro por Fluente (ou mensal por anual) pelo portal, crie os 4 preços no catálogo com os mesmos valores de `PRECOS` e, em Customer portal > Subscriptions > "Customers can switch plans", liste os dois produtos com esses preços. Sem isso, o portal serve para trocar cartão, ver faturas e cancelar, mas não para mudar de plano. O servidor entende a troca feita no portal (o plano sai do produto cobrado). Não testei contra a Stripe real: o modo local usa uma Stripe falsa. É um ponto em aberto: a alternativa é cobrar sempre por preços do catálogo e ler os ids deles de variáveis, o que muda o contrato de variáveis.
+   **Trocar de plano pelo portal** (de Pro para Fluente, ou de mensal para anual): na mesma tela, em Subscriptions, ligue a opção de os clientes trocarem de plano ("Customers can switch plans") e, na lista de produtos, adicione **Pro** e **Fluente**, cada um com os **dois preços** (mensal e anual) criados pelo script. Salve. Essa lista só aceita preços que estão no catálogo, e é por isso que o checkout passou a usar preços do catálogo em vez de criar o valor na hora. Os nomes dos campos podem variar um pouco na tela da Stripe.
+
+   O servidor entende a troca sem fazer nada: o aviso `customer.subscription.updated` chega, o servidor lê a assinatura na Stripe e o plano e o ciclo saem do preço cobrado (não dos metadados do checkout, que a Stripe não reescreve). Se você deixar a troca desligada, o portal serve para cartão, faturas e cancelamento, e quem quiser mudar de plano precisa cancelar e assinar de novo.
+5. Para o teste ponta a ponta com o app, use a CLI da Stripe só se quiser (`stripe listen --forward-to .../v1/webhooks/pagamento`); o modo local já cobre o fluxo sem ela, inclusive a troca de plano.
+
+Nada disto foi testado contra a Stripe de verdade: os testes usam uma Stripe falsa na memória (que recusa chave de busca repetida e preço arquivado, como a real). Na primeira vez, rode o script com a chave de teste, faça uma assinatura de teste (cartão `4242 4242 4242 4242`) e troque de plano pelo portal para confirmar.
 
 ### 3. Vercel
 
@@ -154,8 +186,8 @@ Se o ajuste de "arquivos fora do Root Directory" não existir ou não resolver, 
 | `SUPABASE_SERVICE_ROLE_KEY` | sim | Supabase > Project Settings > API | Vercel |
 | `STRIPE_SECRET_KEY` | sim | Stripe > Developers > API keys | Vercel |
 | `STRIPE_WEBHOOK_SECRET` | sim | Stripe > Developers > Webhooks > o endpoint | Vercel |
-| `STRIPE_PRODUTO_PRO` | sim | Stripe > Product catalog > Pro (`prod_...`) | Vercel |
-| `STRIPE_PRODUTO_FLUENTE` | sim | Stripe > Product catalog > Fluente (`prod_...`) | Vercel |
+| `STRIPE_PRODUTO_PRO` | sim | o `npm run catalogo` mostra (padrão `ingles_desktop_pro`) | Vercel |
+| `STRIPE_PRODUTO_FLUENTE` | sim | o `npm run catalogo` mostra (padrão `ingles_desktop_fluente`) | Vercel |
 | `URL_PUBLICA` | sim | o domínio do deploy, sem barra no fim | Vercel |
 | `SERVIDOR_MODO`, `PORTA` | só local | você | `.env` na sua máquina; a Vercel não usa |
 
