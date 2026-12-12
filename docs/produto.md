@@ -1,0 +1,62 @@
+# Do app pessoal ao produto
+
+Hoje o Inglês Desktop é um app pessoal: cada pessoa usa a própria chave da API, não há conta, cobrança nem atualização automática. Este documento lista o que falta para vender o app, em ordem.
+
+## 1. Conta e planos
+
+O app não pode levar a chave da API dentro dele: qualquer pessoa extrairia a chave do instalador. A solução é colocar um servidor no meio.
+
+```
+App  ──(token da conta)──>  Servidor do Inglês Desktop  ──(chave, só no servidor)──>  API de IA
+```
+
+O que entra:
+
+| Parte | O que faz | Sugestão |
+|---|---|---|
+| Login | A pessoa entra no app com e-mail (link mágico) ou Google; o app guarda só um token no cofre do sistema | Supabase Auth ou similar |
+| Servidor (API) | Recebe o pedido do app, confere o token e o plano, aplica o limite diário, chama a IA com a chave guardada nele | Função serverless (Vercel, Cloudflare Workers) |
+| Banco | Contas, plano de cada uma e contagem de uso por dia | Postgres do Supabase |
+| Cobrança | Assinatura mensal/anual, Pix e cartão; avisa o servidor (webhook) quando a pessoa paga ou cancela | Stripe ou Mercado Pago (comparar taxas antes) |
+
+Regras dos planos ficam no servidor, nunca no app (senão dá para burlar):
+- Grátis: 10 explicações por dia e conversa limitada.
+- Pro: ilimitado (com um teto alto para evitar abuso).
+
+O que não muda: voz e reconhecimento de fala continuam rodando no computador da pessoa, sem custo por uso.
+
+Mudanças no app:
+- Tela de entrar/criar conta no lugar do campo "Chave da API".
+- Mostrar o plano e quanto falta do limite do dia; botão "Assinar o Pro" que abre a página de pagamento.
+- O tutor passa a chamar o servidor, e não a API direto. Para quem quiser, a opção "usar minha própria chave" pode continuar (modo avançado).
+
+## 2. Atualização automática
+
+O caminho padrão no Electron é o `electron-updater` (já faz parte do `electron-builder` que o projeto usa):
+
+1. A cada versão, o build gera os instaladores e um arquivo `latest*.yml` e publica tudo nas **Releases do GitHub** (ou num servidor próprio).
+2. O app, ao abrir e a cada algumas horas, consulta esse arquivo. Se houver versão nova, baixa em segundo plano e instala ao fechar (ou pergunta "Reiniciar para atualizar?").
+3. Um fluxo de CI (GitHub Actions) monta e publica a release quando uma tag `v*` é criada.
+
+Limites por sistema:
+
+| Sistema | Funciona? | O que precisa |
+|---|---|---|
+| macOS | Só com o app **assinado e notarizado** pela Apple; sem isso o macOS bloqueia a atualização | Conta Apple Developer (US$ 99/ano), certificado Developer ID e notarização no CI |
+| Windows | Funciona com o instalador NSIS. Sem assinatura, o SmartScreen avisa "app desconhecido" na instalação | Certificado de assinatura de código (recomendado; tem custo anual) |
+| Linux | Funciona no formato AppImage; nos pacotes .deb/.rpm a atualização é pelo gerenciador de pacotes | Nada pago |
+
+## 3. Ordem sugerida
+
+1. Assinatura e notarização no Mac + atualização automática (sem isso, cada correção exige reinstalar à mão).
+2. Servidor com login e limite diário, ainda sem cobrança (beta fechado com a lista de espera).
+3. Cobrança do Pro.
+4. Publicar a página de divulgação com a lista de espera funcionando.
+
+## Custos fixos estimados
+
+- Apple Developer: US$ 99/ano.
+- Certificado Windows: varia por emissor (pesquisar antes de comprar).
+- Servidor e banco: planos gratuitos aguentam o começo.
+- Taxa do meio de pagamento: em torno de 4 a 6% por cobrança (conferir na hora de escolher).
+- IA: com o modelo mais barato, cerca de R$ 3 por usuário ativo por mês (estimativa; medir no beta).
