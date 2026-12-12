@@ -35,6 +35,25 @@ describe('assinatura do aviso (webhook)', () => {
     expect((await conta(t.app, token)).assinatura?.status).toBe('ativa');
   });
 
+  it('corpo acima de 256 KB é barrado com 413 antes da conferência da assinatura (e o log não leva o corpo)', async () => {
+    const { t } = await contaPaga();
+    const enorme = JSON.stringify({ lixo: 'x'.repeat(300 * 1024) });
+    const r = await chamar(t.app, 'POST', CAMINHO_WEBHOOK, { corpoCru: enorme, cabecalhos: { 'stripe-signature': 't=1,v1=abc', 'content-type': 'application/json' } });
+    expect(r.status).toBe(413);
+    expect((await json<ErroServidor>(r)).erro.codigo).toBe('entrada_invalida');
+    // Nem chegou a conferir a assinatura: nenhum aviso de "assinatura inválida" no log.
+    expect(t.linhasDeLog.join('\n')).not.toContain('webhook_assinatura_invalida');
+    expect(t.linhasDeLog.join('\n')).not.toContain('xxxx');
+  });
+
+  it('corpo grande, mas dentro do teto (200 KB), ainda chega à conferência da assinatura', async () => {
+    const { t } = await contaPaga();
+    const grande = JSON.stringify({ lixo: 'x'.repeat(200 * 1024) });
+    const r = await chamar(t.app, 'POST', CAMINHO_WEBHOOK, { corpoCru: grande, cabecalhos: { 'stripe-signature': 't=1,v1=abc', 'content-type': 'application/json' } });
+    expect(r.status).toBe(400);
+    expect(t.linhasDeLog.join('\n')).toContain('webhook_assinatura_invalida');
+  });
+
   it('o mesmo aviso entregue duas vezes só é processado uma vez', async () => {
     const { t, token, subId } = await contaPaga();
     const aviso = t.stripe.falharPagamento(subId);

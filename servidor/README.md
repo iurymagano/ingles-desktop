@@ -78,6 +78,7 @@ Para apagar à mão (por exemplo, a pedido por e-mail): cancele a assinatura na 
 - **`Retry-After`:** toda resposta 429 `muitas_tentativas` traz esse cabeçalho, em segundos inteiros, para o app mostrar a espera.
 - **Carência do pagamento atrasado:** com a assinatura `atrasada` (`past_due` ou `unpaid` na Stripe), o plano pago continua por 7 dias contados da **primeira** falha. Falhas seguintes não estendem o prazo. Passados os 7 dias, a conta volta ao Grátis até o pagamento normalizar; normalizado, o plano volta e a contagem zera. Na `Assinatura` de uma conta atrasada, `ateEm` é o fim da carência.
 - **Cancelar** (`POST /v1/assinatura/cancelar`, ou pelo portal) marca o cancelamento para o fim do período: a assinatura vira `cancelada` com `ateEm` no futuro e o acesso segue até lá.
+- **Corpo do pedido:** as rotas `/v1` aceitam até 64 KB (acima, 400). O webhook da Stripe tem teto próprio de 256 KB, checado antes de ler o corpo e de conferir a assinatura (acima, 413).
 - **Webhook idempotente:** o servidor guarda o id de cada evento e, a cada aviso, busca a assinatura na Stripe para ler o estado real (a ordem em que os avisos chegam não importa). Se o processamento falha, responde 503 e a Stripe tenta de novo. Aviso de assinatura que não é do Inglês Desktop é ignorado com 200.
 - **CORS fechado:** o app é desktop e não precisa de CORS; nenhuma origem de navegador é liberada.
 - **Erros** seguem o formato `ErroServidor` do contrato, com mensagem em pt-BR pronta para a tela.

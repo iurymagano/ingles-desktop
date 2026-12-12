@@ -45,6 +45,7 @@ export const MENSAGENS = {
   codigoInvalido: 'Esse código está errado ou venceu. Peça um novo código e tente de novo.',
   naoAutenticado: 'Sua sessão venceu. Entre de novo.',
   pedidoInvalido: 'Não entendi o pedido. Atualize o app e tente de novo.',
+  corpoGrande: 'O corpo do aviso é grande demais.',
   indisponivel: 'O servidor está com problema agora. Tente de novo em instantes.',
   tutorIndisponivel: 'O tutor está indisponível no momento. Tente de novo mais tarde.',
   semAssinatura: 'Você não tem uma assinatura ativa para cancelar.',

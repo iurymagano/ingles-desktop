@@ -14,6 +14,8 @@ import { rotasConta } from './rotas/conta';
 import { rotasPagamentoLocal, rotasRetorno } from './rotas/local';
 
 const LIMITE_CORPO = 64 * 1024;
+/** O webhook da Stripe manda corpos maiores que os outros pedidos; ainda assim há teto, antes de ler e conferir a assinatura. */
+export const LIMITE_CORPO_WEBHOOK = 256 * 1024;
 
 /** O modelo da rota (ex.: /local/pagar/:id), para log sem valores soltos na URL. */
 function rotaDe(c: Context): string {
@@ -41,12 +43,17 @@ export function criarApp(deps: Dependencias): Hono<Ambiente> {
     deps.log('info', 'requisicao', { metodo: c.req.method, rota: rotaDe(c), status: c.res.status, ms: Date.now() - inicio });
   });
 
-  // O webhook fica de fora do limite: a Stripe manda corpos maiores, e ele é conferido pela assinatura.
+  // Corpo grande demais nem chega a ser lido. O webhook tem teto próprio (maior): a Stripe manda corpos maiores que os
+  // pedidos do app, e o corpo cru só é conferido pela assinatura depois de lido. Acima do teto: 413.
   const limiteDoCorpo = bodyLimit({
     maxSize: LIMITE_CORPO,
     onError: (c) => c.json(new ErroApi('entrada_invalida', MENSAGENS.pedidoInvalido).corpo(), 400),
   });
-  app.use('/v1/*', (c, next) => (c.req.path === ROTAS.webhookPagamento.caminho ? next() : limiteDoCorpo(c, next)));
+  const limiteDoWebhook = bodyLimit({
+    maxSize: LIMITE_CORPO_WEBHOOK,
+    onError: (c) => c.json(new ErroApi('entrada_invalida', MENSAGENS.corpoGrande).corpo(), 413),
+  });
+  app.use('/v1/*', (c, next) => (c.req.path === ROTAS.webhookPagamento.caminho ? limiteDoWebhook(c, next) : limiteDoCorpo(c, next)));
 
   app.get(`/${VERSAO_API}/saude`, (c) => c.json({ ok: true, versao: VERSAO_API }));
 
