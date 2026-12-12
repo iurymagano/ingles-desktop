@@ -1,0 +1,213 @@
+// Textos e contas das telas de conta, sem DOM: o que a pessoa lê sobre plano, uso e assinatura.
+// Tudo em pt-BR, no fuso de Brasília (o dia do servidor também vira à 0h lá).
+import type { Assinatura, Ciclo, Plano, StatusAssinatura, Uso } from './api-servidor';
+import { LIMITE_DIA_GRATIS, PLANOS_PAGOS, nomeDoPlano } from './planos';
+
+export const FUSO = 'America/Sao_Paulo';
+
+/** Quantos pedidos restantes ainda mostram o contador no chat (só plano Grátis). */
+export const CONTADOR_ATE = 3;
+
+/** 1500 vira "1.500". */
+export function numero(n: number): string {
+  return new Intl.NumberFormat('pt-BR').format(n);
+}
+
+/** 1990 vira "R$ 19,90"; 14900 vira "R$ 149". Espaço comum entre o símbolo e o número. */
+export function reais(centavos: number): string {
+  const inteiro = centavos % 100 === 0;
+  const valor = (centavos / 100).toLocaleString('pt-BR', {
+    minimumFractionDigits: inteiro ? 0 : 2,
+    maximumFractionDigits: 2,
+  });
+  return `R$ ${valor}`;
+}
+
+function partes(iso: string): { dia: number; mes: number; ano: number } | null {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const f = new Intl.DateTimeFormat('pt-BR', { timeZone: FUSO, day: 'numeric', month: 'numeric', year: 'numeric' }).formatToParts(d);
+  const pega = (tipo: string) => Number(f.find((p) => p.type === tipo)?.value);
+  return { dia: pega('day'), mes: pega('month'), ano: pega('year') };
+}
+
+/** "05/01/2027" (dia, mês, ano de Brasília). Vazio se a data não existe. */
+export function dataNumerica(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const p = partes(iso);
+  if (!p) return '';
+  return `${String(p.dia).padStart(2, '0')}/${String(p.mes).padStart(2, '0')}/${p.ano}`;
+}
+
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+/** "1º de janeiro", "5 de fevereiro". Vazio se a data não existe. */
+export function dataPorExtenso(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const p = partes(iso);
+  if (!p) return '';
+  return `${p.dia === 1 ? '1º' : p.dia} de ${MESES[p.mes - 1] ?? ''}`;
+}
+
+/** Primeiro dia do mês seguinte, em "1º de janeiro", a partir da data (ISO) em que o contador do dia volta a zero. */
+export function renovacaoDoMes(renovaEmIso: string): string {
+  const inicio = new Date(renovaEmIso).getTime();
+  // O dia de hoje termina 1 ms antes de `renovaEm`: se amanhã é dia 1, o mês de hoje é o que acaba.
+  const p = Number.isNaN(inicio) ? null : partes(new Date(inicio - 1).toISOString());
+  if (!p) return '1º do mês que vem';
+  const proximo = p.mes === 12 ? 1 : p.mes + 1;
+  return `1º de ${MESES[proximo - 1] ?? ''}`;
+}
+
+export function pedidos(n: number): string {
+  return n === 1 ? '1 pedido' : `${numero(n)} pedidos`;
+}
+
+/** "7 de 10 pedidos" e o mesmo com o número em destaque: o chamador põe o negrito no `usados`. */
+export function medida(usados: number, limite: number): { usados: string; resto: string; texto: string } {
+  const u = numero(usados);
+  const resto = ` de ${numero(limite)} pedidos`;
+  return { usados: u, resto, texto: `${u}${resto}` };
+}
+
+/** Texto falado do medidor: "7 de 10 pedidos usados hoje". */
+export function textoDoMedidor(usados: number, limite: number, periodo: 'hoje' | 'neste mês'): string {
+  return `${numero(usados)} de ${numero(limite)} pedidos usados ${periodo}`;
+}
+
+/** Contador sob a caixa de texto: só no Grátis e só quando restam poucos. null = não mostra. */
+export function textoContador(plano: Plano, uso: Uso): string | null {
+  if (plano !== 'gratis' || uso.limiteDia === null) return null;
+  const restam = Math.max(0, uso.limiteDia - uso.hoje);
+  if (restam > CONTADOR_ATE) return null;
+  if (restam === 0) return `${numero(uso.limiteDia)} de ${numero(uso.limiteDia)} pedidos hoje`;
+  return restam === 1 ? 'Falta 1 pedido hoje' : `Faltam ${restam} pedidos hoje`;
+}
+
+export function cicloPorExtenso(c: Ciclo): string {
+  return c === 'mensal' ? 'mensal' : 'anual';
+}
+
+/** "Pro mensal." para a linha do plano. */
+export function planoDaAssinatura(a: Pick<Assinatura, 'plano' | 'ciclo'>): string {
+  return `${nomeDoPlano(a.plano)} ${cicloPorExtenso(a.ciclo)}`;
+}
+
+export interface TextoAssinatura {
+  selo: { texto: string; tom: 'ok' | 'err' | 'neutro' } | null;
+  texto: string;
+}
+
+/** Selo e frase da linha "Assinatura" de Preferências, por situação. */
+export function textoDaAssinatura(a: Assinatura | null): TextoAssinatura {
+  if (!a) return { selo: null, texto: 'Sem assinatura.' };
+  const plano = nomeDoPlano(a.plano);
+  const data = dataNumerica(a.ateEm);
+  switch (a.status) {
+    case 'ativa':
+      return { selo: { texto: 'Ativa', tom: 'ok' }, texto: data ? `Próxima cobrança em ${data}.` : 'Assinatura ativa.' };
+    case 'pendente':
+      return { selo: { texto: 'Pendente', tom: 'neutro' }, texto: `${planoDaAssinatura(a)}. Aguardando a confirmação da Stripe.` };
+    case 'atrasada':
+      return {
+        selo: { texto: 'Atrasada', tom: 'err' },
+        texto: data
+          ? `A Stripe não conseguiu cobrar em ${data}. Atualize o cartão para manter o ${plano}.`
+          : `A Stripe não conseguiu cobrar. Atualize o cartão para manter o ${plano}.`,
+      };
+    case 'cancelada':
+      return {
+        selo: { texto: 'Cancelada', tom: 'neutro' },
+        texto: data ? `Você continua no ${plano} até ${data}. Depois disso, volta para o Grátis.` : `Você continua no ${plano} até o fim do período pago. Depois disso, volta para o Grátis.`,
+      };
+  }
+}
+
+/** Botões da linha "Assinatura" de Preferências, por situação. */
+export type AcaoAssinatura = 'assinar' | 'assinar-de-novo' | 'gerenciar' | 'cancelar' | 'verificar';
+
+export function acoesDaAssinatura(status: StatusAssinatura | null): Array<{ acao: AcaoAssinatura; principal: boolean }> {
+  switch (status) {
+    case null:
+      return [{ acao: 'assinar', principal: true }];
+    case 'ativa':
+      return [
+        { acao: 'gerenciar', principal: false },
+        { acao: 'cancelar', principal: false },
+      ];
+    case 'pendente':
+      return [{ acao: 'verificar', principal: false }];
+    case 'atrasada':
+      return [
+        { acao: 'gerenciar', principal: true },
+        { acao: 'cancelar', principal: false },
+      ];
+    case 'cancelada':
+      return [
+        { acao: 'assinar-de-novo', principal: true },
+        { acao: 'gerenciar', principal: false },
+      ];
+  }
+}
+
+/** Texto abaixo do medidor do plano pago. `avancado` = pedidos ainda atendidos pelo tutor avançado (Fluente), se houver. */
+export function notaDoMes(plano: Plano, uso: Uso): string {
+  const volta = `O contador volta a zero em ${renovacaoDoMes(uso.renovaEm)}.`;
+  if (plano === 'fluente') {
+    const total = PLANOS_PAGOS.fluente.limiteAvancado ?? 0;
+    const restam = Math.max(0, total - uso.mes);
+    const limite = uso.limiteMes ?? PLANOS_PAGOS.fluente.limiteMes;
+    return restam > 0
+      ? `Tutor avançado nos primeiros ${numero(total)} pedidos do mês (risca na barra): ainda restam ${numero(restam)}. Uso justo. ${volta}`
+      : `O tutor avançado deste mês acabou. O uso justo continua até ${numero(limite)}. ${volta}`;
+  }
+  return `Uso justo. ${volta}`;
+}
+
+export function textoDoLimiteDeDia(uso: Uso): { titulo: string; texto: string } {
+  const n = uso.limiteDia ?? LIMITE_DIA_GRATIS;
+  return {
+    titulo: `Acabaram seus ${numero(n)} pedidos de hoje.`,
+    texto: 'Eles voltam amanhã, à 0h (horário de Brasília). Assinando um plano, você continua agora.',
+  };
+}
+
+export function textoDoLimiteDeMes(plano: Plano, uso: Uso): { titulo: string; texto: string; temGerenciar: boolean } {
+  const n = uso.limiteMes ?? (plano === 'fluente' ? PLANOS_PAGOS.fluente.limiteMes : PLANOS_PAGOS.pro.limiteMes);
+  const volta = `O uso justo do ${nomeDoPlano(plano)} volta a zero em ${renovacaoDoMes(uso.renovaEm)}, à 0h (horário de Brasília).`;
+  const titulo = `Você usou os ${numero(n)} pedidos deste mês.`;
+  if (plano === 'pro') {
+    return {
+      titulo,
+      texto: `${volta} O Fluente tem ${numero(PLANOS_PAGOS.fluente.limiteMes)} por mês e tutor avançado: você muda de plano pela Stripe.`,
+      temGerenciar: true,
+    };
+  }
+  return { titulo, texto: volta, temGerenciar: false };
+}
+
+/** Contagem regressiva "0:42". */
+export function cronometro(segundos: number): string {
+  const s = Math.max(0, Math.ceil(segundos));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export function emailValido(texto: string): boolean {
+  return EMAIL.test(texto.trim());
+}
+
+/** Só dígitos, no máximo 6 (colar "123 456" ou "123-456" funciona). */
+export function soDigitosDoCodigo(texto: string): string {
+  return texto.replace(/\D/g, '').slice(0, 6);
+}
+
+/** Preço da opção de plano: "R$ 19,90" + "/mês". */
+export function precoPorCiclo(centavos: number, ciclo: Ciclo): { valor: string; unidade: string } {
+  return { valor: reais(centavos), unidade: ciclo === 'mensal' ? '/mês' : '/ano' };
+}
+
+/** "Cobrança de R$ 19,90 por mês." */
+export function textoDeCobranca(centavos: number, ciclo: Ciclo): string {
+  return `Cobrança de ${reais(centavos)} por ${ciclo === 'mensal' ? 'mês' : 'ano'}.`;
+}
