@@ -17,6 +17,7 @@ O login é por um código de 6 dígitos enviado ao e-mail, pelo Supabase Auth, s
 1. `POST /v1/auth/codigo {email}` envia o código e responde `{enviado: true}`.
    - Para não revelar se o e-mail já tem conta, responde igual nos dois casos.
    - Limita os pedidos: no máximo 1 por minuto e 5 por hora por e-mail e por IP. Acima disso, responde 429 `muitas_tentativas`.
+   - **Toda resposta 429 `muitas_tentativas` traz o cabeçalho `Retry-After`**, com os segundos até poder tentar de novo (número inteiro, no mínimo 1). O app mostra a espera e deixa o botão desligado até lá.
 2. `POST /v1/auth/entrar {email, codigo}` responde `{sessao, conta}`.
    - Código errado ou vencido: 400 `codigo_invalido`.
    - O primeiro login cria a conta no plano Grátis.
@@ -63,6 +64,11 @@ O servidor usa os mesmos prompts e validações do app: `montarParametros*`, `va
   - Trata `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted` e `invoice.payment_failed`.
   - Busca a assinatura na Stripe antes de mudar o plano. Idempotente pelo id do evento.
   - Status Stripe → contrato: `active`/`trialing` → ativa; `past_due`/`unpaid` → atrasada; `incomplete` → pendente; `canceled`/`incomplete_expired` → cancelada.
+  - Assinatura marcada para cancelar no fim do período (`cancel_at_period_end`) também vira `cancelada`, com `ateEm` no futuro. Enquanto `ateEm` não passa, o plano pago segue valendo.
+- **Carência do pagamento atrasado (7 dias).** Com a assinatura `atrasada` (`past_due` ou `unpaid` na Stripe), o plano pago continua valendo por 7 dias, **contados da primeira falha**. Depois disso a conta volta ao Grátis, até o pagamento normalizar.
+  - Novas tentativas de cobrança que também falham não estendem o prazo. Quando o pagamento normaliza, a conta volta ao plano e a contagem zera; uma falha nova depois disso abre outra carência de 7 dias.
+  - Na `Assinatura` de uma conta atrasada, **`ateEm` é o fim da carência** (primeira falha + 7 dias), a data em que o plano volta ao Grátis. O app mostra "regularize até {ateEm}". Passada a data, `conta.plano` vem `gratis` e `assinatura.status` segue `atrasada`, para o app avisar e levar ao portal.
+  - Quem está atrasado não abre um segundo checkout (400 `entrada_invalida`, a mensagem manda usar "Gerenciar assinatura"); o caminho é o portal, para trocar o cartão.
 - O preço vem de `PRECOS` (mesmo padrão do Bora Orçar: valor no código, ligado ao produto do catálogo pelas variáveis `STRIPE_PRODUTO_PRO` e `STRIPE_PRODUTO_FLUENTE`).
 - O meio de pagamento fica atrás de uma interface (`servidor/src/cobranca/`).
 
