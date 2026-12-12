@@ -1,0 +1,699 @@
+/* Telas de conta e planos (chat e Preferências). Visual do designer: telas/conta.css.
+   Nomes que já existem no app mudaram para não colidir: .cartao-limite (era .cartao), .aviso-versao (era .faixa),
+   .corte (era .marca, dentro do medidor), .cmsg (era .msg), .folha e .folha-veu (eram .ms-sheet e .ms-veu). */
+
+/* ===== Botões e links ===== */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.btn:disabled {
+  opacity: 0.45;
+}
+.btn.perigo {
+  background: var(--err-soft);
+  color: var(--danger);
+}
+.btn.perigo:hover:not(:disabled) {
+  background: rgba(255, 107, 94, 0.26);
+}
+.btn.g {
+  width: 100%;
+  height: 42px;
+  font-size: 14px;
+  border-radius: 12px;
+}
+.btn.g:disabled {
+  opacity: 1;
+  background: var(--surface-2);
+  color: var(--ink-2);
+}
+.link {
+  font-size: 12.5px;
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-decoration-color: rgba(244, 244, 245, 0.4);
+  text-underline-offset: 3px;
+  border-radius: 4px;
+}
+.link:hover:not(:disabled) {
+  color: var(--ink);
+  text-decoration-color: currentColor;
+}
+.link:disabled {
+  text-decoration: none;
+  opacity: 0.8;
+}
+.link.ic-esq {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  text-decoration: none;
+}
+.link.ic-esq svg.ic {
+  width: 14px;
+  height: 14px;
+}
+.link.ic-esq:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+/* Anel de "carregando", dentro do botão */
+.anel {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid rgba(244, 244, 245, 0.25);
+  border-top-color: var(--ink);
+  animation: conta-gira 0.8s linear infinite;
+}
+.primario .anel {
+  border-color: rgba(26, 14, 2, 0.25);
+  border-top-color: var(--accent-ink);
+}
+@keyframes conta-gira {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ===== Campos e mensagens (o chat não tinha; as Preferências já têm os mesmos no prefs.css) ===== */
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rotulo {
+  font-size: 13px;
+  font-weight: 600;
+}
+.entrada {
+  width: 100%;
+  min-width: 0;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 13.5px;
+  outline: 0;
+  caret-color: var(--accent);
+}
+.entrada:focus {
+  border-color: rgba(245, 147, 59, 0.6);
+}
+.entrada.g {
+  height: 44px;
+  border-radius: 12px;
+  font-size: 15px;
+  padding: 0 14px;
+}
+.entrada::placeholder {
+  color: var(--ink-2);
+}
+.entrada[aria-invalid='true'] {
+  border-color: var(--err);
+}
+.entrada:disabled {
+  opacity: 0.55;
+}
+.dica {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+.selo {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+  background: var(--surface);
+  border-radius: 999px;
+  padding: 2px 9px;
+  white-space: nowrap;
+}
+.selo.ligado {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.selo.ok {
+  color: var(--ok);
+  background: var(--ok-soft);
+}
+.selo.err {
+  color: var(--danger);
+  background: var(--err-soft);
+}
+/* Mensagem de um campo ou de um botão: guarda a altura para a tela não pular quando o texto chega. */
+.cmsg {
+  font-size: 12.5px;
+  line-height: 1.45;
+  min-height: 18px;
+}
+.cmsg.falha {
+  color: var(--danger);
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+.cmsg.falha svg.ic {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+}
+.cmsg.ok {
+  color: var(--ok);
+}
+.cmsg.aviso {
+  color: var(--ink-2);
+}
+
+/* ===== Painel dentro da janela do chat (Entrar e Pagamento): ocupa a aba toda ===== */
+.painel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 20px 20px;
+}
+.painel .voltar {
+  align-self: flex-start;
+  height: 28px;
+  margin-left: -4px;
+  padding: 0 4px;
+}
+.painel .corpo {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin-top: 44px;
+}
+.painel.centro .corpo {
+  margin-top: 0;
+  flex: 1;
+  justify-content: center;
+}
+.titulo {
+  font-size: 22px;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  font-weight: 650;
+}
+.texto {
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.5;
+  margin-top: 8px;
+}
+.texto b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.vazio-acoes {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: center;
+}
+.dois {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ===== Código de 6 dígitos: um <input> de verdade por cima de 6 casas só de desenho ===== */
+.codigo {
+  position: relative;
+}
+.codigo input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  font-size: 16px;
+}
+.casas {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+}
+.casa {
+  height: 56px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid var(--line);
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.casa.ativa {
+  border-color: rgba(245, 147, 59, 0.7);
+}
+.casa.ativa:empty::after {
+  content: '';
+  width: 2px;
+  height: 24px;
+  background: var(--accent);
+}
+.codigo:focus-within .casas {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 14px;
+}
+.codigo.errado .casa {
+  border-color: var(--err);
+  background: var(--err-soft);
+}
+.codigo.errado .casas {
+  animation: conta-tremer 0.24s ease-out 1;
+}
+@keyframes conta-tremer {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-6px);
+  }
+  60% {
+    transform: translateX(5px);
+  }
+}
+.codigo.ocupado .casa {
+  opacity: 0.6;
+}
+
+/* ===== Medidor de uso =====
+   .pips: um traço por pedido (Grátis, por dia). .barra: faixa contínua (Pro e Fluente, por mês).
+   .corte: risca na barra onde acaba o tutor avançado (Fluente, no 600). */
+.medidor {
+  display: flex;
+  gap: 3px;
+  height: 8px;
+  position: relative;
+}
+.medidor.pips i {
+  flex: 1;
+  border-radius: 3px;
+  background: var(--surface-2);
+}
+.medidor.pips i.on {
+  background: var(--accent);
+}
+.medidor.barra {
+  display: block;
+  border-radius: 4px;
+  background: var(--surface-2);
+}
+.medidor.barra .enche {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--accent);
+}
+.medidor .corte {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--ink);
+}
+.medidas {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.medidas b {
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+/* ===== Cartão de limite, dentro da conversa ===== */
+.cartao-limite {
+  background: rgba(245, 147, 59, 0.1);
+  border: 1px solid var(--accent-line);
+  border-radius: 14px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.cartao-limite h3 {
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.cartao-limite p {
+  font-size: 13px;
+  line-height: 1.45;
+}
+.cartao-limite .acoes {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ===== Contador de pedidos, no rodapé do chat ===== */
+.contador {
+  font-size: 12px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ===== Aviso de versão nova, logo abaixo do cabeçalho ===== */
+.aviso-versao {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 16px;
+  background: var(--accent-soft);
+  border-bottom: 1px solid var(--accent-line);
+  font-size: 12.5px;
+  min-height: 40px;
+}
+.aviso-versao > span {
+  flex: 1;
+  min-width: 0;
+}
+.aviso-versao .x {
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+
+/* ===== Escolher o plano: folha que sobe no chat, e o mesmo bloco dentro das Preferências ===== */
+.folha-veu {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(0, 0, 0, 0.4);
+  animation: folha-veu 0.16s ease both;
+}
+.folha {
+  width: 100%;
+  max-height: 92%;
+  overflow-y: auto;
+  background: var(--sheet);
+  border-radius: 20px 20px 0 0;
+  border-top: 1px solid var(--line);
+  padding: 18px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: folha-sobe 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.folha:focus {
+  outline: none;
+}
+.folha.embutida {
+  max-height: none;
+  overflow: visible;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  animation: none;
+}
+@keyframes folha-veu {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes folha-sobe {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+.folha-cab {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.folha-cab h2 {
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+.folha-cab p {
+  font-size: 12.5px;
+  color: var(--ink-2);
+  margin-top: 2px;
+}
+.ciclo {
+  align-self: flex-start;
+}
+.ciclo .tab {
+  padding: 5px 14px;
+}
+.opcoes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.opcao {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px 1fr auto;
+  column-gap: 12px;
+  align-items: start;
+  background: var(--surface);
+  border: 1px solid transparent;
+  border-radius: 14px;
+  padding: 12px 14px;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+.opcao:hover {
+  background: var(--surface-2);
+}
+.opcao input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.opcao .bolinha {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  border-radius: 50%;
+  border: 2px solid rgba(244, 244, 245, 0.45);
+  display: grid;
+  place-items: center;
+}
+.opcao input:checked ~ .bolinha {
+  border-color: var(--accent);
+}
+.opcao input:checked ~ .bolinha::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.opcao:has(input:checked) {
+  background: rgba(245, 147, 59, 0.1);
+  border-color: rgba(245, 147, 59, 0.7);
+}
+.opcao:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.opcao .nome {
+  font-size: 15px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.opcao .preco {
+  font-size: 15px;
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.opcao .preco small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+.opcao .desc {
+  grid-column: 2 / 4;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink-2);
+  margin-top: 4px;
+}
+.opcao .desc b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.bloco .opcao {
+  background: rgba(0, 0, 0, 0.22);
+}
+.bloco .opcao:hover {
+  background: rgba(0, 0, 0, 0.32);
+}
+.bloco .opcao:has(input:checked) {
+  background: rgba(245, 147, 59, 0.1);
+}
+
+/* ===== Pagamento ===== */
+.selo-grande {
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  display: grid;
+  place-items: center;
+}
+.selo-grande svg.ic {
+  width: 28px;
+  height: 28px;
+  stroke-width: 2;
+}
+.selo-grande.ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+  animation: conta-chega 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.selo-grande.espera {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+@keyframes conta-chega {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.lista-ganho {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--surface);
+  border-radius: 14px;
+  padding: 12px 14px;
+  font-size: 13.5px;
+}
+.lista-ganho li {
+  list-style: none;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  line-height: 1.4;
+}
+.lista-ganho svg.ic {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--ok);
+  margin-top: 2px;
+}
+
+/* ===== Preferências: bloco Conta ===== */
+.dados {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.dados > div {
+  display: grid;
+  grid-template-columns: 84px 1fr;
+  gap: 12px;
+  align-items: baseline;
+}
+.dados dt {
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.dados dd {
+  margin: 0;
+  font-size: 13.5px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dados dd strong {
+  font-weight: 600;
+}
+.dados .ass {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+.cab-conta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.email {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.email.solto {
+  white-space: normal;
+}
+.uso {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.uso .dica b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.acoes-conta {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.confirma {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--err-soft);
+  border: 1px solid rgba(255, 107, 94, 0.35);
+  border-radius: 12px;
+  padding: 12px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.confirma b {
+  font-weight: 650;
+}
+.excluir-conta {
+  align-self: flex-start;
+  color: var(--ink-2);
+}

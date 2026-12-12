@@ -173,13 +173,14 @@ export function textoDoLimiteDeDia(uso: Uso): { titulo: string; texto: string } 
 }
 
 export function textoDoLimiteDeMes(plano: Plano, uso: Uso): { titulo: string; texto: string; temGerenciar: boolean } {
+  // Neste cartão os números vão sem ponto de milhar, como no desenho ("1500", "3000"); a tela de uso usa "1.500".
   const n = uso.limiteMes ?? (plano === 'fluente' ? PLANOS_PAGOS.fluente.limiteMes : PLANOS_PAGOS.pro.limiteMes);
   const volta = `O uso justo do ${nomeDoPlano(plano)} volta a zero em ${renovacaoDoMes(uso.renovaEm)}, à 0h (horário de Brasília).`;
-  const titulo = `Você usou os ${numero(n)} pedidos deste mês.`;
+  const titulo = `Você usou os ${n} pedidos deste mês.`;
   if (plano === 'pro') {
     return {
       titulo,
-      texto: `${volta} O Fluente tem ${numero(PLANOS_PAGOS.fluente.limiteMes)} por mês e tutor avançado: você muda de plano pela Stripe.`,
+      texto: `${volta} O Fluente tem ${PLANOS_PAGOS.fluente.limiteMes} por mês e tutor avançado: você muda de plano pela Stripe.`,
       temGerenciar: true,
     };
   }

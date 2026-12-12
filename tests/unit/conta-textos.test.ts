@@ -191,15 +191,15 @@ describe('cartões de limite', () => {
   });
   it('mês no Pro oferece gerenciar e cita o Fluente', () => {
     const t = textoDoLimiteDeMes('pro', uso({ mes: 1500, limiteMes: 1500 }));
-    expect(t.titulo).toBe('Você usou os 1.500 pedidos deste mês.');
+    expect(t.titulo).toBe('Você usou os 1500 pedidos deste mês.');
     expect(t.texto).toBe(
-      'O uso justo do Pro volta a zero em 1º de janeiro, à 0h (horário de Brasília). O Fluente tem 3.000 por mês e tutor avançado: você muda de plano pela Stripe.',
+      'O uso justo do Pro volta a zero em 1º de janeiro, à 0h (horário de Brasília). O Fluente tem 3000 por mês e tutor avançado: você muda de plano pela Stripe.',
     );
     expect(t.temGerenciar).toBe(true);
   });
   it('mês no Fluente é só a primeira frase e sem botão', () => {
     const t = textoDoLimiteDeMes('fluente', uso({ mes: 3000, limiteMes: 3000 }));
-    expect(t.titulo).toBe('Você usou os 3.000 pedidos deste mês.');
+    expect(t.titulo).toBe('Você usou os 3000 pedidos deste mês.');
     expect(t.texto).toBe('O uso justo do Fluente volta a zero em 1º de janeiro, à 0h (horário de Brasília).');
     expect(t.temGerenciar).toBe(false);
   });
