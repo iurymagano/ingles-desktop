@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // O app não tem chave própria da Anthropic: todo pedido ao tutor vai pelo servidor, com login. Este teste olha o
@@ -18,7 +18,7 @@ function arquivos(pasta: string): string[] {
 const PERMITIDOS = new Set(['main/tutor/sanitizar.ts']);
 const ARQUIVOS = arquivos(RAIZ)
   .filter((c) => /\.(ts|css|html)$/.test(c))
-  .map((c) => ({ nome: relative(RAIZ, c), texto: readFileSync(c, 'utf8') }))
+  .map((c) => ({ nome: relative(RAIZ, c).split(sep).join('/'), texto: readFileSync(c, 'utf8') }))
   .filter((a) => !PERMITIDOS.has(a.nome));
 
 describe('o app não tem chave própria da Anthropic', () => {
