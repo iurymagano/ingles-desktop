@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { ConfigMain } from '../../src/main/config';
 import { erroTutorDaFalha, perguntarPeloServidor, conversarPeloServidor, corrigirPeloServidor, type ContaParaTutor } from '../../src/main/conta/tutor-servidor';
 import { perguntar, conversar, corrigir, escolherRota, tutorFalsoAtivo } from '../../src/main/tutor';
 import { ERRO_PRECISA_ENTRAR } from '../../src/main/tutor/erros';
@@ -33,73 +32,82 @@ function contaFalsa(resposta: Partial<ClienteServidorLike>, logada = true) {
 const DEV = false;
 const INSTALADO = true;
 
-const config = (chave: string | null) => ({ obterChaveClaude: () => chave, modeloEfetivo: () => 'm' }) as unknown as ConfigMain;
-
 describe('escolherRota', () => {
   it.each([
-    [{ temChave: true, logada: true, falso: false }, 'claude'],
-    [{ temChave: true, logada: false, falso: false }, 'claude'],
-    [{ temChave: false, logada: true, falso: false }, 'servidor'],
-    [{ temChave: false, logada: false, falso: false }, 'entrar'],
-    [{ temChave: false, logada: false, falso: true }, 'falso'],
-    [{ temChave: true, logada: false, falso: true }, 'falso'],
+    [{ logada: true, falso: false }, 'servidor'],
+    [{ logada: false, falso: false }, 'entrar'],
+    [{ logada: false, falso: true }, 'falso'],
     // com login, o falso dos testes não esconde o servidor: o e2e passa pela conta de verdade
-    [{ temChave: false, logada: true, falso: true }, 'servidor'],
+    [{ logada: true, falso: true }, 'servidor'],
   ] as const)('%j -> %s', (op, rota) => {
     expect(escolherRota(op)).toBe(rota);
+  });
+
+  it('não existe rota para falar direto com a Anthropic', () => {
+    const rotas = new Set<string>();
+    for (const logada of [true, false]) for (const falso of [true, false]) rotas.add(escolherRota({ logada, falso }));
+    expect([...rotas].sort()).toEqual(['entrar', 'falso', 'servidor']);
   });
 });
 
 describe('perguntar, conversar e corrigir: o caminho de cada rota', () => {
   const falso = { INGLES_TUTOR: 'falso' } as NodeJS.ProcessEnv;
   const sem = {} as NodeJS.ProcessEnv;
+  // Uma chave no ambiente não muda nada: o app não a lê.
+  const comChaveNoAmbiente = { ANTHROPIC_API_KEY: 'chave-do-ambiente-de-teste' } as NodeJS.ProcessEnv;
 
-  it('sem chave e sem login, pede para entrar (e não fala com ninguém)', async () => {
+  it('sem login, pede para entrar (e não fala com ninguém)', async () => {
     const { conta } = contaFalsa({}, false);
     const esperado = { ok: false, erro: ERRO_PRECISA_ENTRAR };
-    expect(await perguntar('Oi', config(null), sem, conta, DEV)).toEqual(esperado);
-    expect(await conversar({}, config(null), sem, conta, DEV)).toEqual(esperado);
-    expect(await corrigir('Oi', config(null), sem, conta, DEV)).toEqual(esperado);
-    expect(await perguntar('Oi', config(null), sem, undefined, DEV)).toEqual(esperado);
+    expect(await perguntar('Oi', sem, conta, DEV)).toEqual(esperado);
+    expect(await conversar({}, sem, conta, DEV)).toEqual(esperado);
+    expect(await corrigir('Oi', sem, conta, DEV)).toEqual(esperado);
+    expect(await perguntar('Oi', sem, undefined, DEV)).toEqual(esperado);
   });
 
-  it('com login e sem chave, usa o servidor', async () => {
+  it('com login, usa o servidor', async () => {
     const { conta, aplicarUso } = contaFalsa({});
-    const r = await perguntar('Oi, tudo bem?', config(null), sem, conta, DEV);
+    const r = await perguntar('Oi, tudo bem?', sem, conta, DEV);
     expect(r).toMatchObject({ ok: true, resposta: { frase_en: 'Could I have the check, please?' } });
     expect(aplicarUso).toHaveBeenCalledWith(uso({ hoje: 4 }));
   });
 
-  it('com chave própria e login, a chave vale primeiro: o servidor nem é chamado', async () => {
-    const explicar = vi.fn();
+  it('uma ANTHROPIC_API_KEY no ambiente não pula o login: sem conta, pede para entrar', async () => {
+    const esperado = { ok: false, erro: ERRO_PRECISA_ENTRAR };
+    expect(await perguntar('Oi', comChaveNoAmbiente, undefined, DEV)).toEqual(esperado);
+    expect(await conversar({}, comChaveNoAmbiente, undefined, DEV)).toEqual(esperado);
+    expect(await corrigir('Oi', comChaveNoAmbiente, undefined, DEV)).toEqual(esperado);
+  });
+
+  it('uma ANTHROPIC_API_KEY no ambiente não desvia o pedido de quem tem login: vai ao servidor', async () => {
+    const explicar = vi.fn(() => Promise.resolve(ok({ resposta: RESPOSTA_EXPLICAR, uso: uso({ hoje: 4 }) })));
     const { conta } = contaFalsa({ explicar });
-    // chave própria + tutor falso: cai no falso, sem tocar no servidor
-    const r = await perguntar('Hello there', config('chave-propria-de-teste'), falso, conta, DEV);
+    const r = await perguntar('Oi, tudo bem?', comChaveNoAmbiente, conta, DEV);
     expect(r.ok).toBe(true);
-    expect(explicar).not.toHaveBeenCalled();
+    expect(explicar).toHaveBeenCalledTimes(1);
   });
 
   it('com o tutor falso e sem login, segue no falso (testes de sempre)', async () => {
-    const r = await perguntar('Hello there', config(null), falso, undefined, DEV);
+    const r = await perguntar('Hello there', falso, undefined, DEV);
     expect(r.ok).toBe(true);
   });
 
   it('no app instalado sem modo de teste, INGLES_TUTOR=falso é ignorado: sem login, pede para entrar', async () => {
     const esperado = { ok: false, erro: ERRO_PRECISA_ENTRAR };
-    expect(await perguntar('Hello there', config(null), falso, undefined, INSTALADO)).toEqual(esperado);
-    expect(await conversar({}, config(null), falso, undefined, INSTALADO)).toEqual(esperado);
-    expect(await corrigir('Hello there', config(null), falso, undefined, INSTALADO)).toEqual(esperado);
+    expect(await perguntar('Hello there', falso, undefined, INSTALADO)).toEqual(esperado);
+    expect(await conversar({}, falso, undefined, INSTALADO)).toEqual(esperado);
+    expect(await corrigir('Hello there', falso, undefined, INSTALADO)).toEqual(esperado);
   });
 
-  it('no app instalado sem modo de teste, o tutor falso não esconde o servidor nem a chave', async () => {
+  it('no app instalado sem modo de teste, o tutor falso não esconde o servidor', async () => {
     const { conta, aplicarUso } = contaFalsa({});
-    const r = await perguntar('Oi, tudo bem?', config(null), falso, conta, INSTALADO);
+    const r = await perguntar('Oi, tudo bem?', falso, conta, INSTALADO);
     expect(r).toMatchObject({ ok: true, resposta: { frase_en: 'Could I have the check, please?' } });
     expect(aplicarUso).toHaveBeenCalled();
   });
 
   it('no app instalado em modo de teste, o tutor falso vale (e2e e fumaça do pacote)', async () => {
-    const r = await perguntar('Hello there', config(null), { ...falso, INGLES_TESTE: '1' }, undefined, INSTALADO);
+    const r = await perguntar('Hello there', { ...falso, INGLES_TESTE: '1' }, undefined, INSTALADO);
     expect(r.ok).toBe(true);
   });
 });

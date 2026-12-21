@@ -31,7 +31,7 @@ os testes e2e nem o empacotamento. Quando o repositório for criado, vale rodar 
 | Atalho global (abre o chat e explica o texto copiado) | `Option + Command + E` (⌥⌘E) | `Ctrl + Alt + E`. Em teclados ABNT2, `Ctrl + Alt` é o mesmo que a tecla `AltGr`, então a combinação pode colidir com a digitação do `€` (`AltGr + E`): se atrapalhar, troque nas Preferências. | `Ctrl + Alt + E`. **No Wayland o sistema costuma bloquear atalhos globais de apps** (sem o portal `GlobalShortcuts`, ou com a sessão ignorando o pedido): o app avisa nas Preferências e o menu da bandeja continua funcionando. |
 | Microfone (treino de pronúncia) | O sistema pede autorização na primeira vez (`NSMicrophoneUsageDescription`). Se foi negado, só em Ajustes do Sistema > Privacidade e Segurança > Microfone; o app mostra o caminho. O app não é assinado nem tem os "entitlements" do Hardened Runtime: foi testado só em desenvolvimento e no pacote sem assinatura. | Configurações > Privacidade > Microfone precisa estar ligado para apps de área de trabalho. O app lê o estado e orienta, mas o Windows não deixa pedir por ele. | Não há camada de permissão do sistema; o Chromium usa o **PulseAudio** (ou o **PipeWire** com `pipewire-pulse`, que é o padrão nas distribuições atuais). Sem nenhum dos dois, ou sem dispositivo de entrada, o painel avisa que não achou microfone. |
 | Reconhecimento de fala (Whisper) | `whisper-base.en` quantizado (~80 MB), no processo principal, via `onnxruntime-node` darwin/arm64 (o mesmo do Kokoro). Baixado do Hugging Face na primeira vez que o microfone é usado. | idem, win32/x64 (não testado) | idem, linux/x64 (não testado) |
-| Chave do Claude | Keychain via `safeStorage` | DPAPI via `safeStorage` | libsecret/KWallet via `safeStorage`. **Sem cofre, a chave não é guardada** e as Preferências avisam; use `ANTHROPIC_API_KEY`. |
+| Segredos (sessão da conta, chave e voz da Fish) | Keychain via `safeStorage` | DPAPI via `safeStorage` | libsecret/KWallet via `safeStorage`. **Sem cofre, o segredo não é guardado** e as Preferências avisam; a Fish pode vir de `FISH_API_KEY` e `FISH_VOICE_ID`. |
 | Voz do sistema (último recurso) | `speechSynthesis`, depois `say` (Samantha) | `speechSynthesis`, depois PowerShell (`System.Speech`) | `speechSynthesis` costuma não ter voz em inglês; reserva em `spd-say` e `espeak-ng`. Instale um dos dois. |
 | Kokoro | `onnxruntime-node` darwin/arm64 empacotado | win32/x64 | linux/x64 |
 | Velocidade e repetir | Botão `0,85x` (0,5x a 1,25x) e ícone de repetir (3, 5 ou 10 vezes). O Kokoro já gera o áudio na velocidade escolhida; a Fish toca com `playbackRate`; a voz do sistema recebe o ritmo no `say -r` (macOS). | idem; na voz do sistema, `System.Speech` (`Rate`). **Não conferido no Windows.** | idem; na voz do sistema, `spd-say -r` ou `espeak-ng -s`. **Não conferido no Linux.** |
@@ -73,9 +73,11 @@ verdade. O risco é pequeno (quem consegue definir
 variáveis de ambiente do processo já executa código como o usuário), mas é uma superfície que existe;
 sem `INGLES_TESTE=1` nada disso é ligado e o cofre é sempre o do sistema.
 
-`INGLES_TUTOR=falso`, `INGLES_VOZ=falsa`, `INGLES_FALA=falsa`, `INGLES_FALA_TEXTO`, `INGLES_MODELOS`
+`INGLES_VOZ=falsa`, `INGLES_FALA=falsa`, `INGLES_FALA_TEXTO`, `INGLES_MODELOS`
 (pasta do modelo do Kokoro) e `INGLES_MODELOS_FALA` (pasta do modelo do Whisper) valem sempre: só
-trocam o tutor, a voz e a fala por versões sem rede ou apontam para outra pasta de modelos.
+trocam a voz e a fala por versões sem rede ou apontam para outra pasta de modelos. `INGLES_TUTOR=falso`
+(tutor de respostas fixas, sem servidor e sem login) só vale em desenvolvimento ou com `INGLES_TESTE=1`: o app
+instalado ignora, para ninguém ficar sem o servidor por engano.
 
 `INGLES_FALA=falsa` troca o Whisper por um reconhecedor de mentira (devolve `INGLES_FALA_TEXTO` ou uma
 frase fixa), não pergunta nada ao sistema sobre a permissão do microfone e liga a opção
@@ -90,7 +92,7 @@ O teste **real** do Whisper (`tests/unit/whisper-real.test.ts`) é opcional e s�
 
 1. Abrir o app, conferir o ícone na bandeja, o menu e o clique.
 2. Ver se o acrylic (Windows 11) e o fundo escuro (Windows 10, Linux) ficam legíveis.
-3. Colar uma chave nas Preferências, reabrir o app e confirmar que ela continua "configurada".
+3. Colar a chave da Fish nas Preferências, reabrir o app e confirmar que ela continua "configurada" (e entrar na conta, fechar e reabrir: a sessão segue).
 4. Pedir uma frase com a voz do Kokoro e com a do sistema (no Linux, sem `spd-say` nem `espeak-ng`).
 5. Testar "Sempre no topo" sobre um app em tela cheia.
 6. Apertar o atalho global de verdade (`Ctrl + Alt + E`) com um texto copiado; no Windows ABNT2, ver

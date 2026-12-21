@@ -2,8 +2,8 @@
 // O contrato com o servidor fica em ./api-servidor.ts; aqui está só o que o app mostra e devolve às telas.
 import type { Ciclo, Conta, Plano, PlanoPago, Uso } from './api-servidor';
 
-/** Quem atende o tutor agora: a chave da própria pessoa, a conta no servidor, ou ninguém (precisa entrar). */
-export type ModoTutor = 'chave-propria' | 'conta' | 'sem-conta';
+/** Quem atende o tutor agora: a conta no servidor, ninguém (precisa entrar) ou o tutor falso de teste/desenvolvimento. */
+export type ModoTutor = 'conta' | 'sem-conta' | 'teste';
 
 export interface EstadoConta {
   modo: ModoTutor;

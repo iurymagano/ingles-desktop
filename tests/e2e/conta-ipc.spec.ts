@@ -94,7 +94,7 @@ test('entrar com o código, ver o plano, estourar o limite, assinar e sair', asy
   expect(await ponte<EstadoConta>('conta.sair')).toMatchObject({ logada: false, modo: 'sem-conta', conta: null });
   expect(servidor.chamadas.some((c) => c.caminho === '/v1/auth/sair')).toBe(true);
   expect(await gancho((g) => g.config.lerSessaoConta())).toBeNull();
-  // Sem conta e sem chave, o tutor pede para entrar.
+  // Sem conta, o tutor pede para entrar.
   expect(await ponte('tutor.perguntar', 'Hello again')).toMatchObject({ ok: false, erro: { codigo: 'precisa-entrar' } });
 });
 
@@ -198,14 +198,27 @@ test('entradas inválidas nem chegam ao servidor', async () => {
   expect(servidor.chamadas).toEqual([]);
 });
 
-test('chave própria da Anthropic vale primeiro, e a conta continua visível', async () => {
-  await abrir({}, { ANTHROPIC_API_KEY: 'chave-propria-so-de-teste', INGLES_TUTOR: 'falso' });
-  await entrar();
-  const estado = await ponte<EstadoConta>('conta.obter');
-  expect(estado).toMatchObject({ modo: 'chave-propria', logada: true, email: 'ana@exemplo.com' });
-  // O pedido não passa pelo servidor.
-  expect(await ponte('tutor.perguntar', 'Hello there')).toMatchObject({ ok: true });
+test('uma ANTHROPIC_API_KEY no ambiente não vale nada: sem login o tutor pede para entrar, com login o pedido vai ao servidor', async () => {
+  await abrir({}, { ANTHROPIC_API_KEY: 'chave-so-de-teste' });
+  expect(await ponte<EstadoConta>('conta.obter')).toMatchObject({ modo: 'sem-conta', logada: false });
+  expect(await ponte('tutor.perguntar', 'Hello there')).toMatchObject({ ok: false, erro: { codigo: 'precisa-entrar' } });
   expect(servidor.chamadas.some((c) => c.caminho === '/v1/tutor/explicar')).toBe(false);
+
+  await entrar();
+  expect(await ponte<EstadoConta>('conta.obter')).toMatchObject({ modo: 'conta', logada: true, email: 'ana@exemplo.com' });
+  expect(await ponte('tutor.perguntar', 'Hello there')).toMatchObject({ ok: true });
+  expect(servidor.chamadas.some((c) => c.caminho === '/v1/tutor/explicar')).toBe(true);
+});
+
+test('com o tutor falso de teste e sem login o modo é "teste"; com login a conta vale', async () => {
+  await abrir({}, { INGLES_TUTOR: 'falso' });
+  expect(await ponte<EstadoConta>('conta.obter')).toMatchObject({ modo: 'teste', logada: false });
+  expect(await ponte('tutor.perguntar', 'Hello there')).toMatchObject({ ok: true });
+  await entrar();
+  expect(await ponte<EstadoConta>('conta.obter')).toMatchObject({ modo: 'conta', logada: true });
+  // Com login o falso não esconde o servidor: o pedido passa pela conta de verdade.
+  expect(await ponte('tutor.perguntar', 'Hello there')).toMatchObject({ ok: true });
+  expect(servidor.chamadas.some((c) => c.caminho === '/v1/tutor/explicar')).toBe(true);
 });
 
 test('a sessão guardada sobrevive a fechar e abrir o app', async () => {

@@ -21,8 +21,6 @@ export interface OpcoesPainelEntrar {
   aoVoltar: () => void;
   /** Entrou: o chat volta para a aba com a conta carregada. */
   aoEntrar: (estado: EstadoConta) => void;
-  /** "Usar minha chave da Anthropic": abre Preferências no bloco da chave. */
-  aoUsarChave: () => void;
 }
 
 export interface PainelEntrar {
@@ -75,7 +73,6 @@ export function criarPainelEntrar(o: OpcoesPainelEntrar): PainelEntrar {
     botaoEmail,
     dicaEmail,
   );
-  const usarChave = h('button', { class: 'link', type: 'button', onclick: () => o.aoUsarChave() }, 'Usar minha chave da Anthropic');
   const passoEmail = h(
     'div',
     { class: 'painel' },
@@ -91,7 +88,6 @@ export function criarPainelEntrar(o: OpcoesPainelEntrar): PainelEntrar {
         h('p', { class: 'texto' }, 'Você recebe um código de 6 dígitos. Sem senha. Na primeira vez, a conta Grátis é criada na hora.'),
       ),
       formEmail,
-      h('p', null, usarChave),
     ),
   );
 

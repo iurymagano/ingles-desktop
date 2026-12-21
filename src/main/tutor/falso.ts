@@ -153,7 +153,7 @@ const espera = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 /**
  * Gatilhos de teste, para o e2e e para ver os estados da tela:
  *   "!erro-rede"  falha de rede (com "tentar de novo")
- *   "!erro-chave" falta de chave (leva às Preferências)
+ *   "!erro-chave" tutor indisponível (sem "tentar de novo")
  *   "!demora ..." responde depois de 1,5 s (para ver o carregando)
  */
 export async function perguntarFalso(entradaBruta: string): Promise<ResultadoTutor> {

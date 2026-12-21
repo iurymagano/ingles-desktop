@@ -35,8 +35,8 @@ npm install
 npm run dev        # abre o app em desenvolvimento (recarrega ao salvar)
 ```
 
-Sem chave de API o app abre e mostra um aviso amigável, com um botão para as Preferências.
-Para testar tudo **sem rede, sem chave e sem microfone**, use o tutor, a voz e a fala de teste:
+Sem login o app abre e o chat mostra o botão Entrar (o tutor vai sempre pelo servidor, veja `servidor/README.md`; em desenvolvimento, `npm run servidor:local` sobe um servidor de teste com o código `000000`).
+Para testar tudo **sem rede, sem conta e sem microfone**, use o tutor, a voz e a fala de teste:
 
 ```bash
 INGLES_TUTOR=falso INGLES_VOZ=falsa INGLES_FALA=falsa npm run dev
@@ -46,10 +46,8 @@ INGLES_TUTOR=falso INGLES_VOZ=falsa INGLES_FALA=falsa npm run dev
 
 | Variável | Para quê |
 | --- | --- |
-| `ANTHROPIC_API_KEY` | Chave da API do Claude. Tem prioridade sobre a salva nas Preferências. |
-| `AI_MODEL` | Modelo do tutor. Padrão: `claude-sonnet-5-5`. |
 | `FISH_API_KEY` e `FISH_VOICE_ID` | Voz da Fish Audio (só entra se os dois existirem). |
-| `INGLES_TUTOR=falso` | Respostas fixas, sem chamar o Claude. Só vale em dev (`npm run dev`) ou com `INGLES_TESTE=1`; o app instalado ignora. |
+| `INGLES_TUTOR=falso` | Respostas fixas do tutor, sem servidor e sem login. Só vale em dev (`npm run dev`) ou com `INGLES_TESTE=1`; o app instalado ignora. Com login, o pedido vai ao servidor mesmo assim. |
 | `INGLES_VOZ=falsa` | Áudio de teste, sem Kokoro, Fish nem voz do sistema. |
 | `INGLES_FALA=falsa` | Reconhecimento de fala de teste, sem Whisper nem modelo, e um microfone de mentira (um bipe) no lugar do real. |
 | `INGLES_FALA_TEXTO` | Com `INGLES_FALA=falsa`, o texto que o reconhecedor falso "ouve" (padrão: uma frase fixa). |
@@ -63,20 +61,25 @@ INGLES_TUTOR=falso INGLES_VOZ=falsa INGLES_FALA=falsa npm run dev
 Em desenvolvimento, as variáveis podem ficar num arquivo `.env` na raiz (copie o `.env.example`).
 Esse arquivo é ignorado pelo git e **nunca** é lido pelo app empacotado.
 
-## Configurar a chave com segurança
+## Segredos e o cofre do sistema
 
-No app instalado, abra **Preferências** (pelo menu da bandeja ou `Cmd/Ctrl + ,`) e cole a chave
-do Claude. Ela é guardada com o `safeStorage` do Electron, que usa o cofre do sistema
-(Keychain no macOS, DPAPI no Windows, libsecret/KWallet no Linux), e **nunca** volta para a tela:
-o app só mostra "configurada" ou "não configurada".
+O app **não tem chave própria da Anthropic**: todo pedido ao tutor passa pelo servidor, com login na conta
+(veja "Conta, planos e atualização"). A chave da IA fica só no servidor.
 
-- A chave só existe no processo principal. A janela do chat conversa com ele por IPC e nunca a vê.
-- Ela não é gravada no repositório, no pacote, em logs nem em texto puro no disco.
-- Se a chave vem da variável de ambiente (`ANTHROPIC_API_KEY`, `FISH_API_KEY` ou `FISH_VOICE_ID`), as
-  Preferências mostram "configurada pela variável de ambiente" e não oferecem "Remover": a variável
-  tem prioridade sobre o que foi salvo e só sai tirando-a do ambiente.
-- **Linux sem cofre de senhas** (sem GNOME Keyring/KWallet): o app **não** guarda a chave em texto
-  puro. As Preferências avisam e o caminho é definir `ANTHROPIC_API_KEY` no ambiente antes de abrir.
+Os segredos que o app ainda guarda são a sessão da conta e, se você quiser a voz da Fish Audio, a chave e o
+código da voz (**Preferências**, pelo menu da bandeja ou `Cmd/Ctrl + ,`). Eles ficam no `safeStorage` do
+Electron, que usa o cofre do sistema (Keychain no macOS, DPAPI no Windows, libsecret/KWallet no Linux), e
+**nunca** voltam para a tela: o app só mostra "configurada" ou "não configurada".
+
+- Os segredos só existem no processo principal. A janela do chat conversa com ele por IPC e nunca os vê.
+- Eles não são gravados no repositório, no pacote, em logs nem em texto puro no disco.
+- Se a Fish vem da variável de ambiente (`FISH_API_KEY` ou `FISH_VOICE_ID`), as Preferências mostram
+  "configurada pela variável de ambiente" e não oferecem "Remover": a variável tem prioridade sobre o que
+  foi salvo e só sai tirando-a do ambiente.
+- **Linux sem cofre de senhas** (sem GNOME Keyring/KWallet): o app **não** guarda segredo em texto puro. As
+  Preferências avisam e o caminho é definir `FISH_API_KEY` e `FISH_VOICE_ID` no ambiente antes de abrir.
+- Quem já tinha colado uma chave da Anthropic numa versão antiga: o app apaga essa chave do cofre na primeira
+  abertura, sem mostrar o valor.
 
 ## Como usar
 
@@ -218,10 +221,10 @@ download) e `INGLES_RELATORIO_REAL=<arquivo.json>` grava os tempos e a nota.
 
 ## Conta, planos e atualização
 
-- **Conta:** quem não usa a própria chave da Anthropic entra com o e-mail (código de 6 dígitos) e o tutor passa
-  pelo servidor da conta (contrato em [docs/api-servidor.md](docs/api-servidor.md)). Tudo isso roda no processo
-  principal: a tela nunca fala com a rede, e os tokens ficam no cofre do sistema (`safeStorage`), fora dos logs.
-  A chave própria, se existir, vale primeiro e o tutor vai direto ao Claude.
+- **Conta:** quem usa o tutor entra com o e-mail (código de 6 dígitos) e todo pedido passa pelo servidor da conta
+  (contrato em [docs/api-servidor.md](docs/api-servidor.md)). Não há chave própria da Anthropic no app. Tudo isso
+  roda no processo principal: a tela nunca fala com a rede, e os tokens ficam no cofre do sistema (`safeStorage`),
+  fora dos logs.
 - **Assinar e gerenciar:** os botões abrem a página de pagamento (Stripe) no navegador. Só abre `https`
   (em desenvolvimento e nos testes, também `http` em `localhost`). Cancelar mantém o acesso até o fim do período pago.
 - **Atualização automática** (`src/main/atualizar.ts`, electron-updater lendo os GitHub Releases), desligada em

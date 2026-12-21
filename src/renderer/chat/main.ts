@@ -111,7 +111,6 @@ async function iniciar(): Promise<void> {
         conta.usar(e);
         irPara('chat');
       },
-      aoUsarChave: () => void api.estado.abrirPreferencias('chave'),
     });
     mostrarPainel('entrar', p);
   }

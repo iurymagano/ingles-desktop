@@ -1,4 +1,4 @@
-// O tutor pelo servidor da conta: mesma entrada e mesma saída do uso direto com a chave própria.
+// O tutor pelo servidor da conta: é o único caminho do app até o Claude (a chave fica no servidor, nunca no app).
 // O servidor já valida, mas o app confere de novo antes de mostrar (não confia no formato que chega).
 import type { ErroTutor, Resultado, ResultadoConversa, ResultadoCorrecao, ResultadoTutor } from '../../shared/tipos';
 import { ERRO_ENTRADA, ERRO_ENTRADA_CORRECAO, ERRO_PRECISA_ENTRAR, ERRO_RESPOSTA } from '../tutor/erros';

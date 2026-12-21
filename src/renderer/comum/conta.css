@@ -746,10 +746,6 @@
   margin-top: 4px;
   font-size: 13px;
 }
-.nota-chave b {
-  color: var(--ink);
-  font-weight: 600;
-}
 .titulo-planos {
   font-size: 15px;
   font-weight: 650;

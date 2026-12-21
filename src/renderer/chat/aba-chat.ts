@@ -42,7 +42,7 @@ export interface AbaChat {
   focar(): void;
   /** Traduz e explica este texto como se tivesse sido digitado (atalho global com texto copiado). */
   explicar(texto: string): void;
-  /** Sem conta e sem chave própria: mostra "Entre para usar o tutor" e trava a caixa de texto. */
+  /** Sem conta (e sem o tutor falso de teste): mostra "Entre para usar o tutor" e trava a caixa de texto. */
   definirAcesso(precisaEntrar: boolean): void;
 }
 
@@ -60,12 +60,7 @@ export function criarAbaChat(): AbaChat {
     'div',
     { class: 'empty', hidden: true },
     h('div', null, h('h2', null, 'Entre para usar o tutor.'), h('p', null, `Crie sua conta com o e-mail. ${TEXTO_GRATIS_SEM_CARTAO}`)),
-    h(
-      'div',
-      { class: 'vazio-acoes' },
-      botaoEntrar,
-      h('button', { class: 'link', type: 'button', onclick: () => void api.estado.abrirPreferencias('chave') }, 'Usar minha chave da Anthropic'),
-    ),
+    h('div', { class: 'vazio-acoes' }, botaoEntrar),
   );
   const velocidade = linhaVelocidade();
   const caixa = h('textarea', {

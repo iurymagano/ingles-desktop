@@ -19,9 +19,7 @@ const api: ApiIngles = {
     abrirChat: (tela) => ipcRenderer.invoke(CANAL.chatAbrir, tela),
     telaChatPendente: () => ipcRenderer.invoke(CANAL.chatTelaPendente),
     aoPedirTelaChat: (cb) => assinar(CANAL.chatIrPara, () => cb()),
-    abrirPreferencias: (secao) => ipcRenderer.invoke(CANAL.prefsAbrir, secao),
-    secaoPrefsPendente: () => ipcRenderer.invoke(CANAL.prefsSecaoPendente),
-    aoIrParaSecaoPrefs: (cb) => assinar(CANAL.prefsIrPara, cb),
+    abrirPreferencias: () => ipcRenderer.invoke(CANAL.prefsAbrir),
   },
   tutor: {
     perguntar: (texto) => ipcRenderer.invoke(CANAL.tutorPerguntar, texto),

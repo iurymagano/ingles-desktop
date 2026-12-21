@@ -1,7 +1,8 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { expect, test } from '@playwright/test';
-import { abrirApp, paginaDe } from './app';
+import { type Page, _electron as electron, expect, test } from '@playwright/test';
+import { type Sessao, abrirApp, ambienteDeTeste, lancamento, lerJsonDe, paginaDe } from './app';
 import { print } from './prints';
 
 // Valor inventado só para os testes; nunca é enviado a lugar nenhum.
@@ -20,22 +21,30 @@ function textoDoDisco(dir: string): string {
     .join('\n');
 }
 
-test('sem chave e sem conta: o chat convida a entrar e leva às Preferências, onde a chave fica só como "configurada"', async () => {
-  // Sem INGLES_TUTOR=falso e sem chave: o chat não deixa escrever e oferece entrar ou usar a chave própria.
+async function abrirPrefs(s: Sessao): Promise<Page> {
+  await s.app.evaluate(() => {
+    (globalThis as unknown as { __ingles: { janelas: { abrirPreferencias(): void } } }).__ingles.janelas.abrirPreferencias();
+  });
+  return paginaDe(s.app, '/prefs/');
+}
+
+test('sem conta: o chat convida a entrar, sem oferecer chave própria, e a voz online guarda a chave só como "configurada"', async () => {
+  // Sem INGLES_TUTOR=falso e sem login: o chat não deixa escrever e só oferece entrar.
   const s = await abrirApp({ INGLES_TUTOR: '' });
   try {
     await expect(s.chat.getByRole('heading', { name: 'Entre para usar o tutor.' })).toBeVisible();
     await expect(s.chat.getByLabel('Frase para traduzir e explicar')).toBeDisabled();
-    await s.chat.getByRole('button', { name: 'Usar minha chave da Anthropic' }).click();
+    await expect(s.chat.getByRole('button', { name: 'Entrar' }).first()).toBeVisible();
+    await expect(s.chat.getByText(/chave/i)).toHaveCount(0);
 
-    const prefs = await paginaDe(s.app, '/prefs/');
-    const campo = prefs.getByLabel('Chave da API do Claude');
+    const prefs = await abrirPrefs(s);
+    const campo = prefs.getByLabel('Chave da voz online');
     await expect(campo).toHaveAttribute('type', 'password');
-    await expect(prefs.locator('.selo').first()).toHaveText('não configurada');
+    await expect(prefs.locator('.campo', { has: campo }).locator('.selo')).toHaveText('não configurada');
 
     await campo.fill(CHAVE_DE_TESTE);
-    await prefs.getByRole('button', { name: 'Salvar' }).first().click();
-    await expect(prefs.locator('.selo').first()).toHaveText('configurada');
+    await prefs.locator('.campo', { has: campo }).getByRole('button', { name: 'Salvar' }).click();
+    await expect(prefs.locator('.campo', { has: campo }).locator('.selo')).toHaveText('configurada');
     // O campo esvazia na hora e a tela nunca mostra o valor.
     await expect(campo).toHaveValue('');
     expect(await prefs.locator('body').innerText()).not.toContain(CHAVE_DE_TESTE);
@@ -43,30 +52,23 @@ test('sem chave e sem conta: o chat convida a entrar e leva às Preferências, o
     // A API que a tela enxerga devolve só "configurada", nunca a chave.
     const publica = await prefs.evaluate(() => (globalThis as unknown as { ingles: { config: { obter(): Promise<unknown> } } }).ingles.config.obter());
     expect(JSON.stringify(publica)).not.toContain(CHAVE_DE_TESTE);
-    expect(publica).toMatchObject({ chaveClaude: 'configurada', chaveClaudeOrigem: 'preferencias' });
+    expect(publica).toMatchObject({ fishChave: 'configurada', fishChaveOrigem: 'preferencias' });
 
-    await prefs.getByRole('button', { name: 'Remover' }).first().click();
-    await expect(prefs.locator('.selo').first()).toHaveText('não configurada');
+    await prefs.locator('.campo', { has: campo }).getByRole('button', { name: 'Remover' }).click();
+    await expect(prefs.locator('.campo', { has: campo }).locator('.selo')).toHaveText('não configurada');
   } finally {
     await s.encerrar();
   }
 });
 
-test('chave vinda da variável de ambiente: diz a origem e não oferece "Remover"', async () => {
-  const s = await abrirApp({ ANTHROPIC_API_KEY: CHAVE_DE_TESTE, FISH_API_KEY: CHAVE_DE_TESTE });
+test('chave da voz online vinda da variável de ambiente: diz a origem e não oferece "Remover"', async () => {
+  const s = await abrirApp({ FISH_API_KEY: CHAVE_DE_TESTE });
   try {
-    await s.app.evaluate(() => {
-      (globalThis as unknown as { __ingles: { janelas: { abrirPreferencias(): void } } }).__ingles.janelas.abrirPreferencias();
-    });
-    const prefs = await paginaDe(s.app, '/prefs/');
-    const campoClaude = prefs.locator('.campo', { has: prefs.getByLabel('Chave da API do Claude') });
-    await expect(campoClaude.locator('.selo')).toHaveText('configurada pela variável de ambiente');
-    await expect(campoClaude.getByRole('button', { name: 'Remover' })).toBeHidden();
-    await expect(campoClaude).toContainText('ANTHROPIC_API_KEY');
-    // A chave da voz online segue a mesma regra; o identificador da voz (sem variável) continua "não configurada".
+    const prefs = await abrirPrefs(s);
     const campoFish = prefs.locator('.campo', { has: prefs.getByLabel('Chave da voz online') });
     await expect(campoFish.locator('.selo')).toHaveText('configurada pela variável de ambiente');
     await expect(campoFish.getByRole('button', { name: 'Remover' })).toBeHidden();
+    // O identificador da voz (sem variável) continua "não configurada".
     const voz = prefs.locator('.campo', { has: prefs.getByLabel('Identificador da voz online') });
     await expect(voz.locator('.selo')).toHaveText('não configurada');
     expect(await prefs.locator('body').innerText()).not.toContain(CHAVE_DE_TESTE);
@@ -79,11 +81,11 @@ test('a chave salva passa pelo cofre: o valor não aparece solto em nenhum arqui
   // O cofre falso só põe um prefixo; o que importa é que o valor não aparece "solto" em nenhum JSON.
   const s = await abrirApp({ INGLES_TUTOR: '' });
   try {
-    await s.chat.getByRole('button', { name: 'Usar minha chave da Anthropic' }).click();
-    const prefs = await paginaDe(s.app, '/prefs/');
-    await prefs.getByLabel('Chave da API do Claude').fill(CHAVE_DE_TESTE);
-    await prefs.getByRole('button', { name: 'Salvar' }).first().click();
-    await expect(prefs.locator('.selo').first()).toHaveText('configurada');
+    const prefs = await abrirPrefs(s);
+    const campo = prefs.getByLabel('Chave da voz online');
+    await campo.fill(CHAVE_DE_TESTE);
+    await prefs.locator('.campo', { has: campo }).getByRole('button', { name: 'Salvar' }).click();
+    await expect(prefs.locator('.campo', { has: campo }).locator('.selo')).toHaveText('configurada');
     const disco = textoDoDisco(s.dados);
     expect(disco).not.toContain(CHAVE_DE_TESTE);
   } finally {
@@ -91,41 +93,86 @@ test('a chave salva passa pelo cofre: o valor não aparece solto em nenhum arqui
   }
 });
 
-test('sem cofre de senhas (Linux sem keyring): avisa, não deixa salvar e recomenda a variável de ambiente', async () => {
+test('sem cofre de senhas (Linux sem keyring): avisa, não deixa salvar e recomenda as variáveis da voz online', async () => {
   const s = await abrirApp({ INGLES_COFRE: 'indisponivel' });
   try {
-    await s.app.evaluate(() => {
-      (globalThis as unknown as { __ingles: { janelas: { abrirPreferencias(): void } } }).__ingles.janelas.abrirPreferencias();
-    });
-    const prefs = await paginaDe(s.app, '/prefs/');
+    const prefs = await abrirPrefs(s);
     const aviso = prefs.getByRole('alert');
     await expect(aviso).toContainText('Este computador não tem um cofre de senhas');
-    await expect(aviso).toContainText('ANTHROPIC_API_KEY');
-    await expect(prefs.getByLabel('Chave da API do Claude')).toBeDisabled();
+    await expect(aviso).not.toContainText('ANTHROPIC_API_KEY');
+    await expect(prefs.getByLabel('Chave da voz online')).toBeDisabled();
     await expect(prefs.getByRole('button', { name: 'Salvar' }).first()).toBeDisabled();
   } finally {
     await s.encerrar();
   }
 });
 
-test('o modelo digitado nas Preferências passa a valer', async () => {
-  const s = await abrirApp();
+test('o app não tem mais chave própria da Anthropic: nem campo, nem modelo, nem IPC para isso', async () => {
+  // Uma ANTHROPIC_API_KEY no ambiente também não muda nada: o app nem a lê.
+  const s = await abrirApp({ ANTHROPIC_API_KEY: CHAVE_DE_TESTE, AI_MODEL: 'claude-opus-5-5' });
   try {
-    await s.app.evaluate(() => {
-      (globalThis as unknown as { __ingles: { janelas: { abrirPreferencias(): void } } }).__ingles.janelas.abrirPreferencias();
-    });
-    const prefs = await paginaDe(s.app, '/prefs/');
-    const modelo = prefs.getByLabel('Modelo');
-    // Vazio = usa o padrão, que aparece como sugestão no campo.
-    await expect(modelo).toHaveValue('');
-    await expect(modelo).toHaveAttribute('placeholder', 'claude-sonnet-5-5');
-    await modelo.fill('claude-haiku-5');
-    await modelo.press('Enter');
-    await expect
-      .poll(() => s.app.evaluate(() => (globalThis as unknown as { __ingles: { config: { modeloEfetivo(): string } } }).__ingles.config.modeloEfetivo()))
-      .toBe('claude-haiku-5');
+    const prefs = await abrirPrefs(s);
+    await expect(prefs.getByRole('heading', { name: 'Conta' })).toBeVisible();
+    // Interface: nenhum campo, rótulo ou bloco de chave da Anthropic ou de modelo.
+    await expect(prefs.getByLabel('Chave da API do Claude')).toHaveCount(0);
+    await expect(prefs.getByLabel('Modelo')).toHaveCount(0);
+    await expect(prefs.locator('#seg-claude')).toHaveCount(0);
+    await expect(prefs.locator('#modelo')).toHaveCount(0);
+    await expect(prefs.getByRole('heading', { name: /chave da anthropic/i })).toHaveCount(0);
+    const texto = await prefs.locator('body').innerText();
+    expect(texto).not.toMatch(/anthropic|ANTHROPIC_API_KEY|AI_MODEL/i);
+    expect(texto).not.toContain(CHAVE_DE_TESTE);
+    // Os únicos campos de segredo que sobram são os da voz online.
+    expect(await prefs.locator('input[type="password"]').evaluateAll((els) => els.map((e) => e.id))).toEqual(['seg-fishChave', 'seg-fishVoiceId']);
+
+    // IPC: a visão pública não tem chave nem modelo, e guardar ou apagar a chave do tutor é recusado.
+    const resultado = await prefs.evaluate(async (valor) => {
+      type Api = {
+        config: {
+          obter(): Promise<Record<string, unknown>>;
+          salvar(p: unknown): Promise<unknown>;
+          salvarSegredo(campo: string, valor: string): Promise<unknown>;
+          removerSegredo(campo: string): Promise<unknown>;
+        };
+      };
+      const api = (globalThis as unknown as { ingles: Api }).ingles;
+      const recusa = (p: Promise<unknown>) => p.then(() => 'aceitou', () => 'recusou');
+      return {
+        publica: Object.keys(await api.config.obter()),
+        salvarChave: await recusa(api.config.salvarSegredo('claude', valor)),
+        removerChave: await recusa(api.config.removerSegredo('claude')),
+        salvarModelo: await recusa(api.config.salvar({ modelo: 'claude-opus-5-5' })),
+      };
+    }, CHAVE_DE_TESTE);
+    expect(resultado.salvarChave).toBe('recusou');
+    expect(resultado.removerChave).toBe('recusou');
+    expect(resultado.salvarModelo).toBe('recusou');
+    expect(resultado.publica.filter((k) => /claude|anthropic|modelo/i.test(k))).toEqual([]);
+    expect(textoDoDisco(s.dados)).not.toContain(CHAVE_DE_TESTE);
   } finally {
     await s.encerrar();
+  }
+});
+
+test('a chave antiga que ficou no cofre é apagada ao abrir, uma vez, e o resto dos segredos fica', async () => {
+  const dados = mkdtempSync(join(tmpdir(), 'ingles-e2e-'));
+  // O cofre falso (INGLES_COFRE=falso) cifra com este prefixo; é só o formato do teste, não uma chave de verdade.
+  const cifrado = (t: string) => Buffer.from(`teste:${t}`, 'utf8').toString('base64');
+  const guardado = { claude: cifrado(CHAVE_DE_TESTE), fishChave: cifrado('voz-que-fica') };
+  writeFileSync(join(dados, 'segredos.json'), JSON.stringify(guardado));
+  const app = await electron.launch({ ...lancamento(), env: ambienteDeTeste(dados) });
+  try {
+    const chat = await paginaDe(app, '/chat/');
+    await chat.waitForSelector('#aba-chat');
+    const depois = lerJsonDe(dados, 'segredos.json') as Record<string, string>;
+    expect(depois).not.toHaveProperty('claude');
+    expect(depois.fishChave).toBe(guardado.fishChave);
+    expect(readFileSync(join(dados, 'segredos.json'), 'utf8')).not.toContain(guardado.claude);
+    const publica = await chat.evaluate(() => (globalThis as unknown as { ingles: { config: { obter(): Promise<unknown> } } }).ingles.config.obter());
+    expect(publica).toMatchObject({ fishChave: 'configurada' });
+  } finally {
+    await app.close().catch(() => undefined);
+    rmSync(dados, { recursive: true, force: true });
   }
 });
 
