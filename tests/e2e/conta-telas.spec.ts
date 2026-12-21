@@ -44,14 +44,15 @@ async function perguntar(frase = FRASE): Promise<void> {
   await caixa.press('Enter');
 }
 
-test('sem conta e sem chave: o chat convida a entrar e a caixa fica desligada', async () => {
+test('sem conta: o chat convida a entrar e a caixa fica desligada', async () => {
   await abrir();
   await expect(s.chat.getByRole('heading', { name: 'Entre para usar o tutor.' })).toBeVisible();
   await expect(s.chat.getByText('Crie sua conta com o e-mail. O plano Grátis dá 10 pedidos ao tutor por dia, sem cartão.')).toBeVisible();
   const caixa = s.chat.getByLabel('Frase para traduzir e explicar');
   await expect(caixa).toBeDisabled();
   await expect(caixa).toHaveAttribute('placeholder', 'Entre para escrever');
-  await expect(s.chat.getByRole('button', { name: 'Usar minha chave da Anthropic' })).toBeVisible();
+  await expect(s.chat.getByRole('button', { name: 'Entrar', exact: true })).toBeVisible();
+  await expect(s.chat.getByText(/chave/i)).toHaveCount(0);
   // Nada de contador sem conta.
   await expect(s.chat.locator('.pedidos-hoje')).toBeHidden();
 });
@@ -202,14 +203,14 @@ test('Preferências mostram a conta, o uso e o plano; Sair volta ao convite de e
   await expect(medidor).toHaveAttribute('aria-valuetext', '7 de 10 pedidos usados hoje');
   await expect(bloco.getByText('O contador volta a zero amanhã, à 0h (horário de Brasília).')).toBeVisible();
   await expect(bloco.getByText('Sem assinatura.')).toBeVisible();
-  await expect(prefs.getByRole('heading', { name: 'Minha chave da Anthropic (avançado)' })).toBeVisible();
-  // O bloco da conta vem antes do da chave.
+  // O bloco da conta vem primeiro e não há mais bloco de chave da Anthropic.
   const titulos = await prefs.locator('section.bloco > h2').allTextContents();
-  expect(titulos.slice(0, 2)).toEqual(['Conta', 'Minha chave da Anthropic (avançado)']);
+  expect(titulos[0]).toBe('Conta');
+  expect(titulos.join('|')).not.toMatch(/chave da anthropic/i);
 
   await bloco.getByRole('button', { name: 'Sair' }).click();
   await expect(bloco.getByText('Você não entrou.')).toBeVisible();
-  await expect(bloco.getByText('Entre para usar o tutor sem chave de API. O plano Grátis dá 10 pedidos ao tutor por dia, sem cartão.')).toBeVisible();
+  await expect(bloco.getByText('Entre para usar o tutor. O plano Grátis dá 10 pedidos ao tutor por dia, sem cartão.')).toBeVisible();
   await expect(s.chat.getByRole('heading', { name: 'Entre para usar o tutor.' })).toBeVisible();
   await expect(s.chat.getByLabel('Frase para traduzir e explicar')).toBeDisabled();
   expect(servidor.chamadas.some((c) => c.caminho === '/v1/auth/sair')).toBe(true);
@@ -360,9 +361,6 @@ test('Preferências: o aviso de pagamento ainda pendente fica na página, logo a
   expect(caixa.y + caixa.height).toBeLessThanOrEqual(caixaExcluir.y + 1);
   expect(caixa.x).toBeGreaterThanOrEqual(caixaBloco.x);
   expect(caixa.x + caixa.width).toBeLessThanOrEqual(caixaBloco.x + caixaBloco.width + 1);
-  const texto = prefs.getByText(/Com a sua chave o tutor fala direto/);
-  const caixaTexto = await texto.boundingBox();
-  if (caixaTexto) expect(caixa.y + caixa.height).toBeLessThanOrEqual(caixaTexto.y);
 });
 
 test('Excluir conta: pede confirmação, avisa do reembolso e deixa o app como no primeiro uso', async () => {
@@ -401,24 +399,30 @@ test('Excluir conta com o servidor fora do ar: continua logada e avisa', async (
   expect(servidor.contaExcluida()).toBe(false);
 });
 
-test('chave própria: o chat segue livre, a conta continua visível e "Entrar" fica à mão', async () => {
+test('uma ANTHROPIC_API_KEY no ambiente não libera o chat: sem login ele continua pedindo para entrar', async () => {
   await abrir({}, { ANTHROPIC_API_KEY: 'chave-inventada-para-teste-0123456789' });
-  // Com chave e sem conta o chat não pede login.
-  await expect(s.chat.getByRole('heading', { name: 'Entre para usar o tutor.' })).toBeHidden();
-  await expect(s.chat.getByLabel('Frase para traduzir e explicar')).toBeEnabled();
+  await expect(s.chat.getByRole('heading', { name: 'Entre para usar o tutor.' })).toBeVisible();
+  await expect(s.chat.getByLabel('Frase para traduzir e explicar')).toBeDisabled();
 
   const prefs = await abrirPreferencias();
   const bloco = prefs.locator('section.conta');
-  await expect(bloco.getByText('Você usa a sua chave da Anthropic.')).toBeVisible();
-  await expect(bloco.getByText('O tutor não tem limite do app. Entre se quiser usar o tutor do app, sem chave.')).toBeVisible();
+  await expect(bloco.getByText('Você não entrou.')).toBeVisible();
+  await expect(bloco.getByText(/chave/i)).toHaveCount(0);
   await bloco.getByRole('button', { name: 'Entrar' }).click();
   await expect(s.chat.getByRole('heading', { name: 'Entre com seu e-mail.' })).toBeVisible();
   await entrarPeloPainelAberto();
-
-  // Com os dois, a conta aparece e a tela diz qual chave está valendo (sem caixa para marcar).
   await expect(bloco.getByText(EMAIL)).toBeVisible();
-  await expect(bloco.getByText('Usando sua chave da Anthropic.')).toBeVisible();
-  await expect(prefs.locator('section.bloco', { has: prefs.getByRole('heading', { name: 'Minha chave da Anthropic (avançado)' }) }).getByRole('checkbox')).toHaveCount(0);
+  await expect(bloco.getByText(/sua chave da Anthropic/i)).toHaveCount(0);
+});
+
+test('com o tutor falso de teste, o chat segue livre sem login e a conta mostra o convite normal para entrar', async () => {
+  await abrir({}, { INGLES_TUTOR: 'falso' });
+  await expect(s.chat.getByRole('heading', { name: 'Entre para usar o tutor.' })).toBeHidden();
+  await expect(s.chat.getByLabel('Frase para traduzir e explicar')).toBeEnabled();
+  const prefs = await abrirPreferencias();
+  const bloco = prefs.locator('section.conta');
+  await expect(bloco.getByText('Você não entrou.')).toBeVisible();
+  await expect(bloco.getByRole('button', { name: 'Entrar' })).toBeVisible();
 });
 
 async function entrarPeloPainelAberto(): Promise<void> {
