@@ -35,8 +35,8 @@ npm install
 npm run dev        # abre o app em desenvolvimento (recarrega ao salvar)
 ```
 
-Sem chave de API o app abre e mostra um aviso amigável, com um botão para as Preferências.
-Para testar tudo **sem rede, sem chave e sem microfone**, use o tutor, a voz e a fala de teste:
+Sem login o app abre e o chat mostra o botão Entrar (o tutor vai sempre pelo servidor, veja `servidor/README.md`; em desenvolvimento, `npm run servidor:local` sobe um servidor de teste com o código `000000`).
+Para testar tudo **sem rede, sem conta e sem microfone**, use o tutor, a voz e a fala de teste:
 
 ```bash
 INGLES_TUTOR=falso INGLES_VOZ=falsa INGLES_FALA=falsa npm run dev
