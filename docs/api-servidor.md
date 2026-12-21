@@ -8,7 +8,7 @@ Contrato entre o app e o servidor. Os tipos estão em `src/shared/api-servidor.t
 - **Quem decide é o servidor.** Plano, limite e modelo de IA são decididos lá; o que o app mostra é só informativo.
 - **O app fala só com o servidor.** Ele nunca chama o Supabase nem o meio de pagamento direto. A exceção é abrir a página de pagamento no navegador.
 - **Mensagens de erro em pt-BR**, prontas para aparecer na tela.
-- **Modo "minha chave" continua.** Quem configurou a própria chave da Anthropic no app usa o tutor direto, sem conta e sem limite. É o caso do Iury.
+- **Não há chave própria no app.** Todo pedido ao tutor passa por este servidor, com login na conta. O app não guarda nem lê chave da Anthropic; se uma versão antiga deixou uma no cofre, o app a apaga na primeira abertura.
 
 ## Login
 
@@ -30,7 +30,7 @@ O login é por um código de 6 dígitos enviado ao e-mail, pelo Supabase Auth, s
 3. `POST /v1/auth/renovar {tokenRenovacao}` responde `{sessao}`. O app renova perto de `expiraEm` e quando recebe 401. Depois de 10 tokens inválidos em 15 minutos vindos do mesmo IP, esse IP fica bloqueado por 15 minutos: 429 `muitas_tentativas` com `Retry-After`. Renovação com token bom não conta.
 4. `POST /v1/auth/sair` invalida o token de renovação.
 
-No app, a sessão fica no cofre (safeStorage, a mesma criptografia da chave do Claude), nunca em arquivo aberto nem em log.
+No app, a sessão fica no cofre (safeStorage, a mesma criptografia dos segredos da Fish), nunca em arquivo aberto nem em log.
 
 ## Conta e limites
 

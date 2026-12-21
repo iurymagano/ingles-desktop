@@ -1,6 +1,6 @@
 # Do app pessoal ao produto
 
-Hoje o Inglês Desktop é um app pessoal: cada pessoa usa a própria chave da API, não há conta, cobrança nem atualização automática. Este documento lista o que falta para vender o app, em ordem.
+O Inglês Desktop começou como app pessoal, em que cada pessoa colava a própria chave da API. Por decisão do Iury, o app não tem mais chave própria da Anthropic: todo pedido ao tutor passa pelo servidor, com login na conta. Este documento lista o que é preciso para vender o app, em ordem.
 
 ## 1. Conta e planos
 
@@ -26,9 +26,9 @@ Regras dos planos ficam no servidor, nunca no app (senão dá para burlar):
 O que não muda: voz e reconhecimento de fala continuam rodando no computador da pessoa, sem custo por uso.
 
 Mudanças no app:
-- Tela de entrar/criar conta no lugar do campo "Chave da API".
+- Tela de entrar/criar conta no lugar do campo "Chave da API", que não existe mais.
 - Mostrar o plano e quanto falta do limite do dia; botão "Assinar o Pro" que abre a página de pagamento.
-- O tutor passa a chamar o servidor, e não a API direto. Para quem quiser, a opção "usar minha própria chave" pode continuar (modo avançado).
+- O tutor chama só o servidor, nunca a API direto, e não há opção de usar a própria chave. Se uma versão antiga deixou uma chave no cofre, o app a apaga na primeira abertura. Para teste e desenvolvimento existe o tutor falso (`INGLES_TUTOR=falso` com `INGLES_TESTE=1`, ou em `npm run dev`), que o app instalado ignora.
 
 ## 2. Atualização automática
 
