@@ -8,8 +8,6 @@ export const CANAL = {
   chatTelaPendente: 'chat:tela-pendente',
   chatIrPara: 'chat:ir-para',
   prefsAbrir: 'prefs:abrir',
-  prefsSecaoPendente: 'prefs:secao-pendente',
-  prefsIrPara: 'prefs:ir-para',
 
   tutorPerguntar: 'tutor:perguntar',
   tutorConversar: 'tutor:conversar',

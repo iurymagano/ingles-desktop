@@ -12,9 +12,8 @@ import {
   textoVelocidade,
 } from '../../shared/vozes';
 import { aceleradorDoTeclado, rotuloDoAtalho, textoDoEstadoAtalho } from '../../shared/atalho';
-import { TEXTO_BLOCO_CHAVE, TEXTO_BLOCO_CHAVE_DICA } from '../../shared/conta-textos';
 import { rotuloMotor } from '../../shared/rotulos';
-import type { CampoSegredo, ConfigPublica, OrigemChave, PreferenciaVoz, SecaoPrefs } from '../../shared/tipos';
+import type { CampoSegredo, ConfigPublica, OrigemChave, PreferenciaVoz } from '../../shared/tipos';
 import { api } from '../comum/api';
 import { conta } from '../comum/conta-store';
 import { h } from '../comum/dom';
@@ -128,8 +127,8 @@ function campoSegredo(opcoes: {
   );
 }
 
-/** Monta a página. Devolve o que leva a pessoa a uma seção (quando o chat manda abrir direto na chave). */
-function montar(raiz: HTMLElement): (secao: SecaoPrefs) => void {
+/** Monta a página das Preferências. */
+function montar(raiz: HTMLElement): void {
   // ---- aviso quando não há cofre de senhas (Linux sem keyring) ----
   const semCofre = h(
     'div',
@@ -142,7 +141,7 @@ function montar(raiz: HTMLElement): (secao: SecaoPrefs) => void {
       h(
         'p',
         null,
-        'Por segurança o app não guarda chaves em texto puro. Defina a variável de ambiente ANTHROPIC_API_KEY (e as da voz online, se quiser; estão no README) e abra o app de novo. No Linux, instalar o GNOME Keyring ou o KWallet também resolve.',
+        'Por segurança o app não guarda chaves em texto puro. Para usar a voz online, defina as variáveis dela (estão no README) e abra o app de novo. No Linux, instalar o GNOME Keyring ou o KWallet também resolve.',
       ),
     ),
   );
@@ -151,47 +150,6 @@ function montar(raiz: HTMLElement): (secao: SecaoPrefs) => void {
   });
 
   const areaConta = criarAreaConta();
-
-  // ---- Claude ----
-  const modelo = h('input', {
-    id: 'modelo',
-    class: 'entrada',
-    type: 'text',
-    autocomplete: 'off',
-    spellcheck: 'false',
-    maxlength: 100,
-  });
-  const modeloMsg = h('p', { class: 'dica' });
-  const salvarModelo = async () => {
-    await api.config.salvar({ modelo: modelo.value.trim() });
-  };
-  modelo.addEventListener('change', () => void salvarModelo());
-  modelo.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') void salvarModelo();
-  });
-  atualizadores.push((c) => {
-    modelo.placeholder = c.modeloPadrao;
-    if (document.activeElement !== modelo) modelo.value = c.modelo;
-    modelo.disabled = c.modeloPorAmbiente;
-    modeloMsg.textContent = c.modeloPorAmbiente
-      ? 'O modelo está definido pela variável de ambiente AI_MODEL.'
-      : `Deixe vazio para usar o padrão (${c.modeloPadrao}).`;
-  });
-
-  const blocoClaude = secao(
-    TEXTO_BLOCO_CHAVE,
-    campoSegredo({
-      campo: 'claude',
-      rotulo: 'Chave da API do Claude',
-      placeholder: 'Cole a chave aqui',
-      estado: (c) => c.chaveClaude === 'configurada',
-      dica: TEXTO_BLOCO_CHAVE_DICA,
-      origem: (c) => c.chaveClaudeOrigem,
-      avisoDoAmbiente: 'A variável ANTHROPIC_API_KEY tem prioridade sobre uma chave salva aqui. Para usar a das Preferências, tire a variável do ambiente e reabra o app.',
-    }),
-    linhaCampo('Modelo', modelo),
-    modeloMsg,
-  );
 
   // ---- Voz ----
   const voz = h(
@@ -403,35 +361,25 @@ function montar(raiz: HTMLElement): (secao: SecaoPrefs) => void {
     h('header', { class: 'topo' }, h('h1', null, 'Preferências')),
     semCofre,
     areaConta.el,
-    blocoClaude,
     blocoVoz,
     blocoAtalho,
     blocoFish,
     blocoPalavras,
     blocoAparencia,
   );
-
-  return (qual) => {
-    if (qual !== 'chave') return;
-    blocoClaude.scrollIntoView({ block: 'start' });
-    document.getElementById('seg-claude')?.focus();
-  };
 }
 
 async function iniciar(): Promise<void> {
   const raiz = document.getElementById('app');
   if (!raiz) return;
   void conta.iniciar().catch(() => undefined);
-  const irParaSecao = montar(raiz);
+  montar(raiz);
   const aplicar = (c: ConfigPublica) => {
     document.documentElement.dataset.plataforma = c.plataforma;
     for (const a of atualizadores) a(c);
   };
   api.config.aoMudar(aplicar);
   aplicar(await api.config.obter());
-  api.estado.aoIrParaSecaoPrefs(irParaSecao);
-  const pedida = await api.estado.secaoPrefsPendente();
-  if (pedida) irParaSecao(pedida);
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') window.close();
   });

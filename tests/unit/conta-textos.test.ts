@@ -18,7 +18,6 @@ import {
   reais,
   renovacaoDoMes,
   ROTULO_ACAO_ASSINATURA,
-  TEXTO_BLOCO_CHAVE_DICA,
   TEXTO_EXCLUIR_TEXTO,
   TEXTO_GRATIS_SEM_CARTAO,
   TEXTO_SEM_CONTA,
@@ -329,11 +328,10 @@ describe('Preferências: textos do bloco Conta', () => {
   });
   it('sem conta, o convite repete o limite do Grátis', () => {
     expect(TEXTO_GRATIS_SEM_CARTAO).toBe('O plano Grátis dá 10 pedidos ao tutor por dia, sem cartão.');
-    expect(TEXTO_SEM_CONTA).toBe('Entre para usar o tutor sem chave de API. O plano Grátis dá 10 pedidos ao tutor por dia, sem cartão.');
+    expect(TEXTO_SEM_CONTA).toBe('Entre para usar o tutor. O plano Grátis dá 10 pedidos ao tutor por dia, sem cartão.');
   });
   it('a exclusão avisa que não há reembolso e que não dá para desfazer', () => {
     expect(TEXTO_EXCLUIR_TEXTO).toMatch(/reembolso automático/);
     expect(TEXTO_EXCLUIR_TEXTO).toMatch(/desfazer/);
-    expect(TEXTO_BLOCO_CHAVE_DICA).toMatch(/criptografada neste computador/);
   });
 });

@@ -22,7 +22,6 @@ import type { Sessao } from '../shared/api-servidor';
 import { escreverJsonAtomico, lerJson } from './arquivos';
 import type { Cofre } from './cofre';
 import { EsquemaSessaoGuardada } from './conta/esquemas';
-import { MODELO_PADRAO } from './tutor/cliente';
 import { registrarSegredo } from './tutor/sanitizar';
 
 const VOZES_PREFERIDAS: PreferenciaVoz[] = ['auto', 'kokoro', 'fish', 'sistema'];
@@ -35,7 +34,6 @@ interface PreferenciasArquivo extends PreferenciasEditaveis {
 
 const PADRAO: Omit<PreferenciasArquivo, 'atalho'> = {
   versao: 1,
-  modelo: '',
   voz: 'auto',
   velocidade: VELOCIDADE_PADRAO,
   vozKokoro: 'af_heart',
@@ -67,7 +65,6 @@ function limitar(n: number, min: number, max: number): number {
 
 function normalizarPreferencias(bruto: unknown, plataforma: NodeJS.Platform): PreferenciasArquivo {
   const o = (typeof bruto === 'object' && bruto !== null ? bruto : {}) as Record<string, unknown>;
-  const modelo = typeof o.modelo === 'string' && /^[\w.:-]{1,100}$/.test(o.modelo.trim()) ? o.modelo.trim() : '';
   const voz = VOZES_PREFERIDAS.includes(o.voz as PreferenciaVoz) ? (o.voz as PreferenciaVoz) : PADRAO.voz;
   const velocidade =
     typeof o.velocidade === 'number' && Number.isFinite(o.velocidade)
@@ -81,7 +78,7 @@ function normalizarPreferencias(bruto: unknown, plataforma: NodeJS.Platform): Pr
       : PADRAO.pausaTodas;
   const atalhoLido = typeof o.atalho === 'string' ? validarAtalho(o.atalho, plataforma) : null;
   const atalho = atalhoLido?.ok ? atalhoLido.acelerador : atalhoPadrao(plataforma);
-  return { versao: 1, modelo, voz, velocidade, vozKokoro, fundoSolido: o.fundoSolido === true, palavrasAuto: o.palavrasAuto !== false, pausaTodas, atalho };
+  return { versao: 1, voz, velocidade, vozKokoro, fundoSolido: o.fundoSolido === true, palavrasAuto: o.palavrasAuto !== false, pausaTodas, atalho };
 }
 
 function vazio(s: string | undefined): string | null {
@@ -110,8 +107,8 @@ export class ConfigMain {
     this.plataforma = op.plataforma ?? process.platform;
     this.prefs = normalizarPreferencias(lerJson(this.arquivoPrefs), this.plataforma);
     this.segredos = this.lerSegredos();
+    this.apagarChaveAntiga();
     // Qualquer segredo conhecido é mascarado nos logs.
-    registrarSegredo(this.obterChaveClaude());
     registrarSegredo(this.obterFishChave());
     registrarSegredo(this.obterFishVoiceId());
     this.lerSessaoConta();
@@ -121,11 +118,26 @@ export class ConfigMain {
     const bruto = lerJson(this.arquivoSegredos);
     if (typeof bruto !== 'object' || bruto === null) return {};
     const saida: SegredosArquivo = {};
-    for (const campo of ['claude', 'fishChave', 'fishVoiceId', 'sessaoConta'] as const) {
+    for (const campo of ['fishChave', 'fishVoiceId', 'sessaoConta'] as const) {
       const v = (bruto as Record<string, unknown>)[campo];
       if (typeof v === 'string' && v) saida[campo] = v;
     }
     return saida;
+  }
+
+  /**
+   * Versões antigas guardavam aqui a chave da Anthropic. O app não usa mais chave própria (o tutor passa pelo servidor),
+   * então a chave que sobrou no cofre é apagada ao abrir, uma vez: depois de regravar o arquivo ela não existe mais.
+   * O valor nunca é lido nem impresso. Se o disco falhar, o arquivo fica como está e a próxima abertura tenta de novo.
+   */
+  private apagarChaveAntiga(): void {
+    const bruto = lerJson(this.arquivoSegredos);
+    if (typeof bruto !== 'object' || bruto === null || !('claude' in bruto)) return;
+    try {
+      escreverJsonAtomico(this.arquivoSegredos, this.segredos);
+    } catch {
+      // sem disco para gravar agora: tenta de novo na próxima abertura
+    }
   }
 
   private decifrarCampo(campo: CampoSegredo | CampoInterno): string | null {
@@ -139,14 +151,6 @@ export class ConfigMain {
   }
 
   // ---- leitura de segredos (só o main usa; nunca vão para o renderer) ----
-
-  obterChaveClaude(): string | null {
-    return vazio(this.env.ANTHROPIC_API_KEY) ?? this.decifrarCampo('claude');
-  }
-
-  origemChaveClaude(): OrigemChave {
-    return this.origemDoCampo('claude', 'ANTHROPIC_API_KEY');
-  }
 
   /** De onde vem o valor que está valendo: da variável de ambiente (tem prioridade) ou do cofre. */
   private origemDoCampo(campo: CampoSegredo, variavel: string): OrigemChave {
@@ -163,10 +167,6 @@ export class ConfigMain {
   }
 
   // ---- preferências ----
-
-  modeloEfetivo(): string {
-    return vazio(this.env.AI_MODEL) ?? (this.prefs.modelo || MODELO_PADRAO);
-  }
 
   get voz(): PreferenciaVoz {
     return this.prefs.voz;
@@ -224,7 +224,7 @@ export class ConfigMain {
         ok: false,
         mensagem:
           'Este sistema não tem um cofre de senhas disponível, então não vou gravar a chave em texto puro. ' +
-          'Defina a variável de ambiente da chave (ANTHROPIC_API_KEY, ou as da voz online, que estão no README) antes de abrir o app.',
+          'Defina as variáveis da voz online (FISH_API_KEY e FISH_VOICE_ID, descritas no README) antes de abrir o app.',
       };
     }
     try {
@@ -287,9 +287,6 @@ export class ConfigMain {
   /** Visão para a tela: só estados, nunca valores. */
   publica(): ConfigPublica {
     return {
-      modelo: vazio(this.env.AI_MODEL) ?? this.prefs.modelo,
-      modeloPadrao: MODELO_PADRAO,
-      modeloPorAmbiente: vazio(this.env.AI_MODEL) !== null,
       voz: this.prefs.voz,
       velocidade: this.prefs.velocidade,
       vozKokoro: this.prefs.vozKokoro,
@@ -299,8 +296,6 @@ export class ConfigMain {
       atalho: this.prefs.atalho,
       atalhoPadrao: atalhoPadrao(this.plataforma),
       atalhoEstado: this.estadoAtalho,
-      chaveClaude: this.obterChaveClaude() ? 'configurada' : 'nao-configurada',
-      chaveClaudeOrigem: this.origemChaveClaude(),
       fishChave: this.obterFishChave() ? 'configurada' : 'nao-configurada',
       fishChaveOrigem: this.origemDoCampo('fishChave', 'FISH_API_KEY'),
       fishVoiceId: this.obterFishVoiceId() ? 'configurado' : 'nao-configurado',

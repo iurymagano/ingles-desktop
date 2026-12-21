@@ -28,8 +28,8 @@ export interface ArmazemSessao {
 export interface DepsServicoConta {
   cliente: ClienteServidorLike;
   armazem: ArmazemSessao;
-  /** true se a pessoa tem chave própria do Claude (variável de ambiente ou cofre): o tutor não passa pelo servidor. */
-  temChavePropria(): boolean;
+  /** true só com o tutor falso de teste ou de desenvolvimento: o chat não pede login para quem testa sem servidor. */
+  tutorDeTeste(): boolean;
   /** Abre a página de pagamento no navegador (shell.openExternal). */
   abrirExterno(url: string): Promise<void> | void;
   /** Aceita http://localhost para a página de pagamento (só em desenvolvimento e teste). */
@@ -118,7 +118,7 @@ export class ServicoConta {
 
   estado(): EstadoConta {
     return {
-      modo: this.d.temChavePropria() ? 'chave-propria' : this.sessao ? 'conta' : 'sem-conta',
+      modo: this.sessao ? 'conta' : this.d.tutorDeTeste() ? 'teste' : 'sem-conta',
       logada: this.sessao !== null,
       email: this.sessao?.email ?? null,
       conta: this.conta,
@@ -127,11 +127,6 @@ export class ServicoConta {
       aguardandoPagamento: this.esperaAtiva() !== null,
       sessaoAcabou: this.expirou,
     };
-  }
-
-  /** Avisa as telas se algo mudou (também quando a chave própria entra ou sai, o que muda o `modo`). */
-  notificar(): void {
-    this.emitir();
   }
 
   private emitir(): void {

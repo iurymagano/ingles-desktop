@@ -33,7 +33,7 @@ const modoTeste = process.env.INGLES_TESTE === '1';
 // na bandeja, para o e2e e os prints nunca aparecerem nem roubarem o foco de quem usa o computador.
 const modoOculto = modoTeste && process.env.INGLES_TESTE_OCULTO === '1';
 
-// Em desenvolvimento a chave pode vir de um .env local (ignorado pelo git). Nunca nos testes
+// Em desenvolvimento as variáveis (a voz online, o servidor local) podem vir de um .env local (ignorado pelo git). Nunca nos testes
 // (para um .env real do desenvolvedor não entrar no e2e) nem no app empacotado.
 if (!app.isPackaged && !modoTeste) {
   carregarEnv({ path: join(app.getAppPath(), '.env'), quiet: true });
@@ -170,9 +170,9 @@ async function iniciar(): Promise<void> {
       guardar: (sessao) => config.guardarSessaoConta(sessao),
       apagar: () => config.apagarSessaoConta(),
     },
-    // O tutor falso dos testes faz o papel de uma chave própria: o chat não pede login para quem testa sem servidor.
+    // Com o tutor falso dos testes o chat não pede login para quem testa sem servidor.
     // Só em teste ou em dev: no app empacotado sem modo de teste, INGLES_TUTOR=falso não vale (ver tutorFalsoAtivo).
-    temChavePropria: () => config.obterChaveClaude() !== null || tutorFalsoAtivo(process.env, app.isPackaged),
+    tutorDeTeste: () => tutorFalsoAtivo(process.env, app.isPackaged),
     abrirExterno,
     permitirUrlLocal: modoTeste || !app.isPackaged,
     aoMudar: (estado) => janelas.enviarParaTodas(CANAL.contaMudou, estado),

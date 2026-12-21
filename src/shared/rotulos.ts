@@ -1,4 +1,4 @@
-import type { CodigoErro, MotorVoz, StatusVoz } from './tipos';
+import type { MotorVoz, StatusVoz } from './tipos';
 
 /** Nome do motor de voz como a pessoa lê na etiqueta discreta do chat. */
 export function rotuloMotor(motor: MotorVoz | null): string | null {
@@ -28,11 +28,6 @@ export function textoEtiquetaVoz(status: StatusVoz | null, motor: MotorVoz | nul
   if (status?.estado === 'carregando') return 'Preparando a voz natural…';
   const nome = rotuloMotor(motor);
   return nome ? `Voz: ${nome}` : null;
-}
-
-/** Códigos de erro que levam a pessoa às Preferências em vez de "tentar de novo". */
-export function erroPedePreferencias(codigo: CodigoErro): boolean {
-  return codigo === 'sem-chave' || codigo === 'chave-invalida' || codigo === 'precisa-entrar';
 }
 
 /** "6 dez." ou "6 dez. 2025", conforme o ano. */

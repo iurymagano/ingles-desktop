@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cofreDeTeste, cofreDoElectron } from '../../src/main/cofre';
 import { ConfigMain } from '../../src/main/config';
 import { esquecerSegredos } from '../../src/main/tutor/sanitizar';
@@ -18,54 +18,55 @@ afterEach(() => {
 // Montada em partes para não parecer uma chave real (o GitHub barra push com chave).
 const SEGREDO = ['sk', 'ant', 'teste', 'falsa', 'config', '0000'].join('-');
 
-describe('ConfigMain: chaves', () => {
-  it('guarda cifrada e nunca expõe o valor na visão pública', () => {
+describe('ConfigMain: segredos da voz online', () => {
+  it('guarda cifrado e nunca expõe o valor na visão pública', () => {
     const c = new ConfigMain({ dir, cofre: cofreDeTeste(), env: {} });
-    expect(c.publica().chaveClaude).toBe('nao-configurada');
-    expect(c.salvarSegredo('claude', SEGREDO)).toEqual({ ok: true });
-    expect(c.publica().chaveClaude).toBe('configurada');
-    expect(c.publica().chaveClaudeOrigem).toBe('preferencias');
+    expect(c.publica().fishChave).toBe('nao-configurada');
+    expect(c.salvarSegredo('fishChave', SEGREDO)).toEqual({ ok: true });
+    expect(c.publica().fishChave).toBe('configurada');
+    expect(c.publica().fishChaveOrigem).toBe('preferencias');
     expect(JSON.stringify(c.publica())).not.toContain(SEGREDO);
-    expect(c.obterChaveClaude()).toBe(SEGREDO);
+    expect(c.obterFishChave()).toBe(SEGREDO);
     // o arquivo em disco não tem o valor em texto puro
     const disco = readFileSync(join(dir, 'segredos.json'), 'utf8');
     expect(disco).not.toContain(SEGREDO);
     // e sobrevive a reabrir o app
     const c2 = new ConfigMain({ dir, cofre: cofreDeTeste(), env: {} });
-    expect(c2.obterChaveClaude()).toBe(SEGREDO);
+    expect(c2.obterFishChave()).toBe(SEGREDO);
   });
 
-  it('a variável de ambiente tem prioridade sobre a chave salva', () => {
+  it('a variável de ambiente tem prioridade sobre o valor salvo', () => {
     const c = new ConfigMain({ dir, cofre: cofreDeTeste(), env: {} });
-    c.salvarSegredo('claude', 'chave-das-preferencias');
-    const c2 = new ConfigMain({ dir, cofre: cofreDeTeste(), env: { ANTHROPIC_API_KEY: 'chave-do-ambiente' } });
-    expect(c2.obterChaveClaude()).toBe('chave-do-ambiente');
-    expect(c2.publica().chaveClaudeOrigem).toBe('ambiente');
+    c.salvarSegredo('fishChave', 'chave-das-preferencias');
+    const c2 = new ConfigMain({ dir, cofre: cofreDeTeste(), env: { FISH_API_KEY: 'chave-do-ambiente' } });
+    expect(c2.obterFishChave()).toBe('chave-do-ambiente');
+    expect(c2.publica().fishChaveOrigem).toBe('ambiente');
   });
 
   it('informa a origem de cada segredo da Fish (ambiente, preferências ou nenhuma)', () => {
+    expect(new ConfigMain({ dir, cofre: cofreDeTeste(), env: {} }).publica().fishChaveOrigem).toBeNull();
     const c = new ConfigMain({ dir, cofre: cofreDeTeste(), env: { FISH_API_KEY: 'chave-do-ambiente' } });
     c.salvarSegredo('fishVoiceId', 'voz-salva');
     const p = c.publica();
     expect(p.fishChaveOrigem).toBe('ambiente');
     expect(p.fishVoiceIdOrigem).toBe('preferencias');
-    expect(p.chaveClaudeOrigem).toBeNull();
   });
 
-  it('sem cofre (Linux sem keyring): não grava em texto puro e orienta a usar a variável', () => {
+  it('sem cofre (Linux sem keyring): não grava em texto puro e orienta a usar as variáveis da voz online', () => {
     const c = new ConfigMain({ dir, cofre: cofreDeTeste(false), env: {} });
-    const r = c.salvarSegredo('claude', SEGREDO);
+    const r = c.salvarSegredo('fishChave', SEGREDO);
     expect(r.ok).toBe(false);
-    expect(r.mensagem).toContain('ANTHROPIC_API_KEY');
+    expect(r.mensagem).toContain('FISH_API_KEY');
+    expect(r.mensagem).not.toContain('ANTHROPIC');
     expect(c.publica().criptoDisponivel).toBe(false);
-    expect(c.obterChaveClaude()).toBeNull();
+    expect(c.obterFishChave()).toBeNull();
     expect(() => readFileSync(join(dir, 'segredos.json'))).toThrow(); // nada foi escrito
   });
 
   it('recusa valor vazio e valor absurdo', () => {
     const c = new ConfigMain({ dir, cofre: cofreDeTeste(), env: {} });
-    expect(c.salvarSegredo('claude', '   ').ok).toBe(false);
-    expect(c.salvarSegredo('claude', 'x'.repeat(500)).ok).toBe(false);
+    expect(c.salvarSegredo('fishChave', '   ').ok).toBe(false);
+    expect(c.salvarSegredo('fishChave', 'x'.repeat(500)).ok).toBe(false);
   });
 
   it('remove o segredo', () => {
@@ -83,26 +84,86 @@ describe('ConfigMain: chaves', () => {
   });
 });
 
-describe('ConfigMain: preferências', () => {
-  it('modelo: padrão, preferências e AI_MODEL (nessa ordem de força)', () => {
-    expect(new ConfigMain({ dir, cofre: cofreDeTeste(), env: {} }).modeloEfetivo()).toBe('claude-sonnet-5-5');
-    const c = new ConfigMain({ dir, cofre: cofreDeTeste(), env: {} });
-    c.salvarPreferencias({ modelo: 'claude-opus-5-5' });
-    expect(c.modeloEfetivo()).toBe('claude-opus-5-5');
-    const c2 = new ConfigMain({ dir, cofre: cofreDeTeste(), env: { AI_MODEL: 'claude-haiku-4-5' } });
-    expect(c2.modeloEfetivo()).toBe('claude-haiku-4-5');
-    expect(c2.publica().modeloPorAmbiente).toBe(true);
+describe('ConfigMain: sem chave própria do tutor', () => {
+  it('não existe campo nem leitura de chave da Anthropic, nem modelo, na visão pública', () => {
+    const c = new ConfigMain({ dir, cofre: cofreDeTeste(), env: { ANTHROPIC_API_KEY: SEGREDO, AI_MODEL: 'claude-opus-5-5' } });
+    const publica = c.publica() as unknown as Record<string, unknown>;
+    for (const campo of ['chaveClaude', 'chaveClaudeOrigem', 'modelo', 'modeloPadrao', 'modeloPorAmbiente']) {
+      expect(publica).not.toHaveProperty(campo);
+    }
+    expect(JSON.stringify(publica)).not.toContain(SEGREDO);
+    expect(c).not.toHaveProperty('obterChaveClaude');
+    expect(c).not.toHaveProperty('modeloEfetivo');
   });
 
+  it('a chave antiga que sobrou no cofre é apagada ao abrir, uma vez, sem mexer nos outros segredos', () => {
+    const cofre = cofreDeTeste();
+    const antigo = {
+      claude: cofre.cifrar(SEGREDO).toString('base64'),
+      fishChave: cofre.cifrar('chave-da-voz').toString('base64'),
+    };
+    writeFileSync(join(dir, 'segredos.json'), JSON.stringify(antigo));
+    const c = new ConfigMain({ dir, cofre, env: {} });
+    const depois = JSON.parse(readFileSync(join(dir, 'segredos.json'), 'utf8')) as Record<string, string>;
+    expect(depois).not.toHaveProperty('claude');
+    expect(depois.fishChave).toBe(antigo.fishChave);
+    expect(c.obterFishChave()).toBe('chave-da-voz');
+    // o valor antigo não aparece em lugar nenhum do arquivo
+    expect(readFileSync(join(dir, 'segredos.json'), 'utf8')).not.toContain(antigo.claude);
+    // reabrir não muda mais nada
+    const antesDeReabrir = readFileSync(join(dir, 'segredos.json'), 'utf8');
+    new ConfigMain({ dir, cofre, env: {} });
+    expect(readFileSync(join(dir, 'segredos.json'), 'utf8')).toBe(antesDeReabrir);
+  });
+
+  it('a chave antiga também sai quando é o único segredo do arquivo', () => {
+    const cofre = cofreDeTeste();
+    writeFileSync(join(dir, 'segredos.json'), JSON.stringify({ claude: cofre.cifrar(SEGREDO).toString('base64') }));
+    new ConfigMain({ dir, cofre, env: {} });
+    expect(JSON.parse(readFileSync(join(dir, 'segredos.json'), 'utf8'))).toEqual({});
+  });
+
+  it('a chave antiga não é impressa nem registrada no log durante a limpeza', () => {
+    const cofre = cofreDeTeste();
+    writeFileSync(join(dir, 'segredos.json'), JSON.stringify({ claude: cofre.cifrar(SEGREDO).toString('base64') }));
+    const saidas: string[] = [];
+    const log = vi.spyOn(console, 'log').mockImplementation((...a) => void saidas.push(a.join(' ')));
+    const erro = vi.spyOn(console, 'error').mockImplementation((...a) => void saidas.push(a.join(' ')));
+    try {
+      new ConfigMain({ dir, cofre, env: {} });
+    } finally {
+      log.mockRestore();
+      erro.mockRestore();
+    }
+    expect(saidas.join('\n')).not.toContain(SEGREDO);
+  });
+
+  it('sem a chave antiga, o arquivo de segredos não é reescrito', () => {
+    const cofre = cofreDeTeste();
+    const texto = JSON.stringify({ fishChave: cofre.cifrar('chave-da-voz').toString('base64') });
+    writeFileSync(join(dir, 'segredos.json'), `${texto}\n`);
+    new ConfigMain({ dir, cofre, env: {} });
+    expect(readFileSync(join(dir, 'segredos.json'), 'utf8')).toBe(`${texto}\n`);
+  });
+});
+
+describe('ConfigMain: preferências', () => {
   it('valida e limita os valores salvos', () => {
     const c = new ConfigMain({ dir, cofre: cofreDeTeste(), env: {} });
-    c.salvarPreferencias({ velocidade: 9, voz: 'inventada' as never, vozKokoro: 'nao_existe', modelo: 'modelo com espaço!' });
+    c.salvarPreferencias({ velocidade: 9, voz: 'inventada' as never, vozKokoro: 'nao_existe' });
     expect(c.velocidade).toBe(1.25);
     expect(c.voz).toBe('auto');
     expect(c.vozKokoro).toBe('af_heart');
-    expect(c.modeloEfetivo()).toBe('claude-sonnet-5-5');
     c.salvarPreferencias({ velocidade: 0.1 });
     expect(c.velocidade).toBe(0.5);
+  });
+
+  it('o modelo guardado por versões antigas é ignorado e some do arquivo ao salvar', () => {
+    writeFileSync(join(dir, 'preferencias.json'), JSON.stringify({ versao: 1, voz: 'sistema', modelo: 'claude-opus-5-5' }));
+    const c = new ConfigMain({ dir, cofre: cofreDeTeste(), env: {} });
+    c.salvarPreferencias({ fundoSolido: true });
+    expect(JSON.parse(readFileSync(join(dir, 'preferencias.json'), 'utf8'))).not.toHaveProperty('modelo');
+    expect(c.voz).toBe('sistema');
   });
 
   it('persiste e relê as preferências', () => {

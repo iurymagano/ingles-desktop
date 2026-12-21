@@ -41,21 +41,21 @@ describe('ConfigMain: sessão da conta no cofre', () => {
     expect(() => readFileSync(join(dir, 'segredos.json'), 'utf8')).toThrow();
   });
 
-  it('apagar tira a sessão e deixa a chave do Claude em paz', () => {
+  it('apagar tira a sessão e deixa a chave da voz online em paz', () => {
     const c = new ConfigMain({ dir, cofre: cofreDeTeste(), env: {} });
-    c.salvarSegredo('claude', 'chave-claude-de-teste');
+    c.salvarSegredo('fishChave', 'chave-da-voz-de-teste');
     c.guardarSessaoConta(SESSAO);
     c.apagarSessaoConta();
     const depois = new ConfigMain({ dir, cofre: cofreDeTeste(), env: {} });
     expect(depois.lerSessaoConta()).toBeNull();
-    expect(depois.obterChaveClaude()).toBe('chave-claude-de-teste');
+    expect(depois.obterFishChave()).toBe('chave-da-voz-de-teste');
   });
 
-  it('salvar a chave do Claude não apaga a sessão', () => {
+  it('salvar e remover a chave da voz online não apaga a sessão', () => {
     const c = new ConfigMain({ dir, cofre: cofreDeTeste(), env: {} });
     c.guardarSessaoConta(SESSAO);
-    c.salvarSegredo('claude', 'chave-claude-de-teste');
-    c.removerSegredo('claude');
+    c.salvarSegredo('fishChave', 'chave-da-voz-de-teste');
+    c.removerSegredo('fishChave');
     expect(new ConfigMain({ dir, cofre: cofreDeTeste(), env: {} }).lerSessaoConta()).toEqual(SESSAO);
   });
 

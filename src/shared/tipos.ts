@@ -44,7 +44,7 @@ export type CodigoErro =
   | 'recusa'
   | 'entrada-invalida'
   | 'resposta-invalida'
-  /** Sem chave própria e sem conta: a pessoa precisa entrar. */
+  /** Sem conta: a pessoa precisa entrar para usar o tutor. */
   | 'precisa-entrar'
   /** O plano da conta chegou ao limite de pedidos (detalhe em `limite`). */
   | 'limite-atingido'
@@ -127,9 +127,6 @@ export type OrigemChave = 'ambiente' | 'preferencias' | null;
 
 /** Visão pública da configuração: nunca carrega valor de segredo. */
 export interface ConfigPublica {
-  modelo: string;
-  modeloPadrao: string;
-  modeloPorAmbiente: boolean;
   voz: PreferenciaVoz;
   velocidade: number;
   vozKokoro: string;
@@ -142,8 +139,6 @@ export interface ConfigPublica {
   atalho: string;
   atalhoPadrao: string;
   atalhoEstado: EstadoAtalho;
-  chaveClaude: 'configurada' | 'nao-configurada';
-  chaveClaudeOrigem: OrigemChave;
   fishChave: 'configurada' | 'nao-configurada';
   fishChaveOrigem: OrigemChave;
   fishVoiceId: 'configurado' | 'nao-configurado';
@@ -154,10 +149,10 @@ export interface ConfigPublica {
   plataforma: Plataforma;
 }
 
-export type CampoSegredo = 'claude' | 'fishChave' | 'fishVoiceId';
+/** Os únicos segredos que as Preferências guardam: os da voz online (o tutor passa pelo servidor, sem chave no app). */
+export type CampoSegredo = 'fishChave' | 'fishVoiceId';
 
 export interface PreferenciasEditaveis {
-  modelo: string;
   voz: PreferenciaVoz;
   velocidade: number;
   vozKokoro: string;
@@ -235,10 +230,6 @@ export interface ResultadoSegredo {
   mensagem?: string | undefined;
 }
 
-/** Blocos das Preferências que outras telas sabem abrir. */
-export const SECOES_PREFS = ['chave'] as const;
-export type SecaoPrefs = (typeof SECOES_PREFS)[number];
-
 /** Telas que um pedido de fora (as Preferências, por exemplo) pode abrir dentro do chat. */
 export const TELAS_CHAT = ['entrar'] as const;
 export type TelaChat = (typeof TELAS_CHAT)[number];
@@ -256,12 +247,7 @@ export interface ApiIngles {
     telaChatPendente(): Promise<TelaChat | null>;
     /** Só no chat: há um pedido novo de tela com a janela já aberta (busque com `telaChatPendente`). */
     aoPedirTelaChat(cb: () => void): () => void;
-    /** `secao` leva a pessoa direto a um bloco das Preferências (hoje só a chave própria da Anthropic). */
-    abrirPreferencias(secao?: SecaoPrefs): Promise<void>;
-    /** Só nas Preferências: a seção que o pedido de abrir deixou esperando (e limpa o pedido). */
-    secaoPrefsPendente(): Promise<SecaoPrefs | null>;
-    /** Só nas Preferências: pedido de ir a uma seção com a janela já aberta. */
-    aoIrParaSecaoPrefs(cb: (secao: SecaoPrefs) => void): () => void;
+    abrirPreferencias(): Promise<void>;
   };
   tutor: {
     perguntar(texto: string): Promise<ResultadoTutor>;

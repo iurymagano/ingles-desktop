@@ -4,7 +4,7 @@ import { CANAL } from '../shared/canais';
 import { MAX_AMOSTRAS_FALA } from '../shared/audio-pcm';
 import type { ResultadoAtalho } from '../shared/atalho';
 import type { EstadoAtualizacao } from '../shared/atualizacao';
-import { type ConfigPublica, type PermissaoMicrofone, type ResultadoSegredo, SECOES_PREFS, TELAS_CHAT, type Trecho } from '../shared/tipos';
+import { type ConfigPublica, type PermissaoMicrofone, type ResultadoSegredo, TELAS_CHAT, type Trecho } from '../shared/tipos';
 import type { ConfigMain } from './config';
 import type { ServicoConta } from './conta/servico';
 import type { ServicoFala } from './fala';
@@ -29,7 +29,6 @@ const NovaPalavraSchema = z.object({
 });
 const PreferenciasSchema = z
   .object({
-    modelo: z.string().max(100),
     voz: z.enum(['auto', 'kokoro', 'fish', 'sistema']),
     velocidade: z.number().finite(),
     vozKokoro: z.string().max(40),
@@ -45,9 +44,9 @@ const EmailSchema = z.string().max(254);
 const CodigoSchema = z.string().max(20);
 const PlanoPagoSchema = z.enum(['pro', 'fluente']);
 const CicloSchema = z.enum(['mensal', 'anual']);
-const SecaoPrefsSchema = z.enum(SECOES_PREFS);
 const TelaChatSchema = z.enum(TELAS_CHAT);
-const CampoSchema = z.enum(['claude', 'fishChave', 'fishVoiceId']);
+/** Só os segredos da voz online. Não existe campo para chave do tutor: ele passa pelo servidor, com a conta. */
+const CampoSchema = z.enum(['fishChave', 'fishVoiceId']);
 const MotorSchema = z.enum(['kokoro', 'fish', 'sistema', 'say', 'spd-say', 'espeak-ng', 'powershell', 'falsa']);
 
 interface Deps {
@@ -82,8 +81,6 @@ export function registrarIpc({ janelas, config, palavras, voz, fala, conta, atua
   const avisarConfig = (): ConfigPublica => {
     const publica = config.publica();
     janelas.enviarParaTodas(CANAL.configMudou, publica);
-    // Chave própria entrando ou saindo muda quem atende o tutor (o `modo` da conta).
-    conta.notificar();
     return publica;
   };
 
@@ -92,8 +89,7 @@ export function registrarIpc({ janelas, config, palavras, voz, fala, conta, atua
   tratar(CANAL.chatFechar, () => janelas.fecharChat());
   tratar(CANAL.chatAbrir, (tela: unknown) => janelas.abrirChat(TelaChatSchema.optional().parse(tela)));
   tratar(CANAL.chatTelaPendente, () => janelas.pegarTelaChat());
-  tratar(CANAL.prefsAbrir, (secao: unknown) => janelas.abrirPreferencias(SecaoPrefsSchema.optional().parse(secao)));
-  tratar(CANAL.prefsSecaoPendente, () => janelas.pegarSecaoPrefs());
+  tratar(CANAL.prefsAbrir, () => janelas.abrirPreferencias());
 
   /** Salvamento automático: o que o Claude explicou entra nas Palavras, sem duplicar, se a preferência estiver ligada. */
   const guardarTrechos = (fraseOrigem: string, trechos: readonly Trecho[]): void => {
@@ -110,18 +106,18 @@ export function registrarIpc({ janelas, config, palavras, voz, fala, conta, atua
   };
 
   tratar(CANAL.tutorPerguntar, async (texto: unknown) => {
-    const r = await perguntar(Texto.parse(texto), config, process.env, conta, app.isPackaged);
+    const r = await perguntar(Texto.parse(texto), process.env, conta, app.isPackaged);
     if (r.ok) guardarTrechos(r.resposta.frase_en, r.resposta.trechos);
     return r;
   });
   tratar(CANAL.tutorConversar, async (pedido: unknown) => {
     const dado = PedidoConversaSchema.parse(pedido);
-    const r = await conversar(dado, config, process.env, conta, app.isPackaged);
+    const r = await conversar(dado, process.env, conta, app.isPackaged);
     // A origem da palavra é o que a pessoa escreveu ("como eu digo...?"), que é o que ela vai reconhecer.
     if (r.ok && r.resposta.ajuda) guardarTrechos(dado.mensagem.trim() || r.resposta.ajuda.frase_en, r.resposta.ajuda.trechos);
     return r;
   });
-  tratar(CANAL.tutorCorrigir, (texto: unknown) => corrigir(TextoLongo.parse(texto), config, process.env, conta, app.isPackaged));
+  tratar(CANAL.tutorCorrigir, (texto: unknown) => corrigir(TextoLongo.parse(texto), process.env, conta, app.isPackaged));
   tratar(CANAL.copiar, (texto: unknown) => {
     clipboard.writeText(TextoLongo.parse(texto));
   });

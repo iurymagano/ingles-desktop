@@ -11,11 +11,7 @@ import {
   TEXTO_NAO_ENTROU,
   TEXTO_SEM_CONTA,
   TEXTO_SEM_LEITURA,
-  TEXTO_SO_CHAVE,
-  TEXTO_SO_CHAVE_DICA,
   TEXTO_STRIPE_FALHOU,
-  TEXTO_USANDO_CHAVE,
-  TEXTO_USANDO_CHAVE_DICA,
   acoesDaAssinatura,
   cicloPorExtenso,
   medida,
@@ -228,19 +224,18 @@ export function criarAreaConta(): AreaConta {
   }
 
   function semEntrar(e: EstadoConta): Node[] {
-    const soChave = e.modo === 'chave-propria';
     return presentes(
       e.modo === 'sem-conta' && e.sessaoAcabou ? h('p', { class: 'cmsg neutro', role: 'status' }, TEXTO_SESSAO_ACABOU) : null,
       h(
         'div',
         null,
-        h('p', { class: 'email solto' }, soChave ? TEXTO_SO_CHAVE : TEXTO_NAO_ENTROU),
-        h('p', { class: 'dica dica-conta' }, soChave ? TEXTO_SO_CHAVE_DICA : TEXTO_SEM_CONTA),
+        h('p', { class: 'email solto' }, TEXTO_NAO_ENTROU),
+        h('p', { class: 'dica dica-conta' }, TEXTO_SEM_CONTA),
       ),
       h(
         'div',
         { class: 'acoes-conta' },
-        botao('Entrar', { principal: !soChave, foco: 'entrar', ao: () => void api.estado.abrirChat('entrar') }),
+        botao('Entrar', { principal: true, foco: 'entrar', ao: () => void api.estado.abrirChat('entrar') }),
       ),
     );
   }
@@ -301,9 +296,6 @@ export function criarAreaConta(): AreaConta {
   function comConta(e: EstadoConta & { conta: NonNullable<EstadoConta['conta']> }): Node[] {
     const c = e.conta;
     const partes: Array<Node | null> = [cabecalho(c.email)];
-    if (e.modo === 'chave-propria') {
-      partes.push(h('p', { class: 'dica nota-chave' }, h('b', null, `${TEXTO_USANDO_CHAVE}.`), ' ', TEXTO_USANDO_CHAVE_DICA));
-    }
     partes.push(linhaDoPlano(e));
 
     if (painel === 'planos' && escolha) {

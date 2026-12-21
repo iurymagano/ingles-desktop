@@ -3,7 +3,7 @@ import type { ErroTutor } from '../../shared/tipos';
 
 export const ERRO_SEM_CHAVE: ErroTutor = {
   codigo: 'sem-chave',
-  mensagem: 'Falta a chave da API do Claude. Abra as Preferências e cole a sua chave para eu poder explicar as frases.',
+  mensagem: 'O tutor não está disponível agora. Tente de novo mais tarde.',
   tentarDeNovo: false,
 };
 
@@ -58,21 +58,21 @@ export function mapearErro(erro: unknown): ErroTutor {
     if (status === 401 || status === 403) {
       return {
         codigo: 'chave-invalida',
-        mensagem: 'A chave da API não foi aceita. Confira a chave nas Preferências.',
+        mensagem: 'O tutor não está disponível agora. Tente de novo mais tarde.',
         tentarDeNovo: false,
       };
     }
     if (status === 404) {
       return {
         codigo: 'modelo',
-        mensagem: 'O modelo configurado não foi encontrado. Escolha outro nas Preferências.',
+        mensagem: 'O tutor não está disponível agora. Tente de novo mais tarde.',
         tentarDeNovo: false,
       };
     }
     if (status === 402) {
       return {
         codigo: 'limite',
-        mensagem: 'A conta da API está sem saldo. Confira o plano no painel da Anthropic.',
+        mensagem: 'O tutor não está disponível agora. Tente de novo mais tarde.',
         tentarDeNovo: false,
       };
     }
@@ -98,7 +98,7 @@ export function mapearErro(erro: unknown): ErroTutor {
       if (tipo === 'invalid_request_error' && /model/i.test((erro as Error).message ?? '')) {
         return {
           codigo: 'modelo',
-          mensagem: 'O modelo configurado não aceitou o pedido. Escolha outro nas Preferências.',
+          mensagem: 'O tutor não está disponível agora. Tente de novo mais tarde.',
           tentarDeNovo: false,
         };
       }

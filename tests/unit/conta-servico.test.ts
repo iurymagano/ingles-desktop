@@ -13,7 +13,7 @@ const LONGE = '2026-12-12T13:00:00.000Z'; // vence daqui a 1 h
 const PERTO = '2026-12-12T12:01:00.000Z'; // vence daqui a 1 min (dentro da margem de 2 min)
 const guardada = (n: number, expiraEm = LONGE): SessaoGuardada => ({ ...sessao(n, expiraEm), email: 'ana@exemplo.com' });
 
-function montar(op: { sessao?: SessaoGuardada | null; cliente?: Partial<ClienteServidorLike>; chave?: boolean; cofre?: boolean; local?: boolean } = {}) {
+function montar(op: { sessao?: SessaoGuardada | null; cliente?: Partial<ClienteServidorLike>; teste?: boolean; cofre?: boolean; local?: boolean } = {}) {
   let relogio = AGORA;
   let guardadaNoCofre: SessaoGuardada | null = op.sessao ?? null;
   const armazem: ArmazemSessao & { escritas: number; apagou: number } = {
@@ -35,11 +35,11 @@ function montar(op: { sessao?: SessaoGuardada | null; cliente?: Partial<ClienteS
   const abertas: string[] = [];
   const estados: EstadoConta[] = [];
   const logs: string[] = [];
-  let chave = op.chave ?? false;
+  let teste = op.teste ?? false;
   const servico = new ServicoConta({
     cliente,
     armazem,
-    temChavePropria: () => chave,
+    tutorDeTeste: () => teste,
     abrirExterno: (url) => {
       abertas.push(url);
     },
@@ -57,7 +57,7 @@ function montar(op: { sessao?: SessaoGuardada | null; cliente?: Partial<ClienteS
     logs,
     cofre: () => guardadaNoCofre,
     avancar: (ms: number) => (relogio += ms),
-    definirChave: (v: boolean) => (chave = v),
+    definirTeste: (v: boolean) => (teste = v),
   };
 }
 
@@ -367,22 +367,30 @@ describe('ServicoConta: conta e uso', () => {
     await m.servico.atualizar();
     const antes = m.estados.length;
     await m.servico.atualizar();
-    m.servico.notificar();
     expect(m.estados.length).toBe(antes);
     m.servico.aplicarUso(uso({ hoje: 9 }));
     expect(m.estados.length).toBe(antes + 1);
   });
 
-  it('a chave própria vale primeiro: o modo muda quando ela entra ou sai e notificar avisa as telas', () => {
-    const m = montar({ sessao: guardada(1) });
-    expect(m.servico.estado().modo).toBe('conta');
-    m.definirChave(true);
-    m.servico.notificar();
-    expect(m.servico.estado()).toMatchObject({ modo: 'chave-propria', logada: true });
-    expect(m.estados.at(-1)?.modo).toBe('chave-propria');
-    m.definirChave(false);
-    m.servico.notificar();
-    expect(m.estados.at(-1)?.modo).toBe('conta');
+  it('o modo: com login é "conta"; sem login é "sem-conta", ou "teste" só com o tutor falso de teste ou dev', () => {
+    const logada = montar({ sessao: guardada(1) });
+    expect(logada.servico.estado()).toMatchObject({ modo: 'conta', logada: true });
+    // o tutor falso não esconde a conta: com login o modo segue sendo "conta"
+    logada.definirTeste(true);
+    expect(logada.servico.estado().modo).toBe('conta');
+
+    const sem = montar();
+    expect(sem.servico.estado()).toMatchObject({ modo: 'sem-conta', logada: false });
+    sem.definirTeste(true);
+    expect(sem.servico.estado()).toMatchObject({ modo: 'teste', logada: false });
+  });
+
+  it('nenhum modo é "chave-propria": o app não tem mais chave própria do tutor', () => {
+    for (const teste of [false, true]) {
+      for (const sessao of [null, guardada(1)]) {
+        expect(montar({ sessao, teste }).servico.estado().modo).not.toBe('chave-propria');
+      }
+    }
   });
 });
 
